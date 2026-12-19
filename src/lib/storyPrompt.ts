@@ -33,7 +33,7 @@ const PATRONS = [
 const KEY_OBJECTS = [
   'a wax-sealed brass tube that hums faintly when held still',
   'a folded vellum strip marked with three faded compass roses',
-  'an iron ward-token warmed by your palm',
+  'an iron ward-token warm to the touch',
   'a tin compass whose needle points toward stone rather than north',
   'a silvered tally stick notched with seven shallow cuts',
   'a small slate tablet carrying an unfinished riddle',
@@ -49,7 +49,7 @@ const PREMISES = [
 
 const DESTINATION_REASONS: Record<string, string[]> = {
   park: [
-    'A boundary-stone under the trees is said to answer the token you carry.',
+    'A boundary-stone under the trees is said to answer the carried token.',
     'The courier promised to leave a chalk sigil near the park’s open paths.',
   ],
   bridge: [
@@ -61,11 +61,11 @@ const DESTINATION_REASONS: Record<string, string[]> = {
     'The brass tube pulls toward open stone where three footpaths meet.',
   ],
   transit_stop: [
-    'Wayfarers drop more than tickets at a public stop; a mark was left for you.',
+    'Wayfarers drop more than tickets at a public stop; a mark was left there.',
     'A lantern-runner set a dead-drop beside the shelter before moving on.',
   ],
   default: [
-    'Your ledger points to this public ground as the next anchor of the ward.',
+    'The ledger points to this public ground as the next anchor of the ward.',
     'A rumor in the margin marks this public corner as the place to listen next.',
   ],
 };
@@ -202,40 +202,39 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
 
   const residentialLine = input.isResidential
     ? '- The surroundings are residential: do not name any private home, house number, or front door, and do not describe any house as enterable. If the scene needs a tavern, shrine, or shop, place that fiction at the public stop itself.'
-    : '- If the surroundings are residential, do not name or send the player to any private home.';
+    : '- If the surroundings are residential, do not name any private home or send any character to a private door.';
 
-  const beatInstruction = `Beat for this stop: ${input.beat}. Include one concrete sensory image, carry forward existing names or objects, and keep the voice consistent with tabletop fantasy.`;
+  const beatInstruction = `Beat for this stop: ${input.beat}. Write strictly in third-person narrative prose following the story's protagonist (never say "the player", "you", or "I"). Include one concrete sensory image, carry forward existing names or objects, and keep the voice consistent with atmospheric low fantasy.`;
 
   const wordTarget = getWordTargetForBeat(input.beat);
 
   if (input.mode === 'drift') {
     return [
-      `Write one scene of ${wordTarget} in a consistent fantasy voice.`,
+      `Write one third-person fantasy story scene of ${wordTarget} in a consistent literary voice.`,
       '',
-      'Quest so far:',
+      'Story so far:',
       questSummary,
       '',
       'Last scene:',
       lastScene,
       '',
-      'This is a drift. The player walked with no marked destination and then stopped.',
+      'This is a drift. The protagonist wandered with no fixed destination and paused here.',
       '',
-      'The walk before the stop:',
+      'The route before this pause:',
       `- Stretches crossed: ${stretchesText}`,
       `- Ambience along the way: ${ambienceNotes}`,
       `- Public things passed: ${passedText}`,
-      'Use one or two of these as memory in the scene.',
+      'Weave one or two of these into the scene as observed detail or memory.',
       '',
-      'The stop:',
-      '- The player pressed Stop here.',
-      `- They are at a public point: ${input.stopPlace}`,
-      `- Ambience of the stop: ${input.stopAmbience}`,
+      'This scene’s location:',
+      `- Public point: ${input.stopPlace}`,
+      `- Ambience: ${input.stopAmbience}`,
       residentialLine,
       '',
       beatInstruction,
       partialWalkNote,
       '',
-      'End with one next lead, or leave the next stretch open for another drift.',
+      'End with one next lead, or leave the next stretch open for the journey to continue.',
       'Return only the scene text.',
     ].join('\n');
   }
@@ -243,20 +242,20 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
   // Quest stop (either arrived at marked destination or stopped elsewhere as an off-route drift)
   const destinationLine =
     input.outcome === 'arrived_at_destination'
-      ? `This is a quest stop. The player reached the marked public destination: ${input.destination?.name ?? input.stopPlace} (${input.destination?.fictionalReason ?? 'the marked place'}).`
-      : `This is a quest walk, but the player stopped elsewhere before reaching the marked place (${input.destination?.name ?? 'the marked place'}). Treat this stop as an off-route drift from their current public spot, then keep the quest moving.`;
+      ? `This is a quest scene. The protagonist has reached the marked public destination: ${input.destination?.name ?? input.stopPlace} (${input.destination?.fictionalReason ?? 'the marked place'}).`
+      : `This is a quest journey, but the protagonist paused elsewhere before reaching the marked place (${input.destination?.name ?? 'the marked place'}). Treat this scene as an off-route turn at their current public spot, then keep the story moving.`;
 
   const endingLine =
     input.beat === 'ending'
-      ? 'This is the closing scene of the quest. Resolve the thread cleanly with a satisfying tabletop-fantasy ending.'
+      ? 'This is the closing scene of the story. Resolve the thread cleanly with a satisfying third-person fantasy ending.'
       : input.nextDestinationHint
-        ? `End with one clear reason to walk on toward ${input.nextDestinationHint}.`
-        : 'End with one next lead that gives the player a reason to walk again.';
+        ? `End with one clear narrative thread drawing the protagonist onward toward ${input.nextDestinationHint}.`
+        : 'End with one next lead that draws the protagonist onward.';
 
   return [
-    `Write one scene of ${wordTarget} in a consistent fantasy voice.`,
+    `Write one third-person fantasy story scene of ${wordTarget} in a consistent literary voice.`,
     '',
-    'Quest so far:',
+    'Story so far:',
     questSummary,
     '',
     'Last scene:',
@@ -264,16 +263,15 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
     '',
     destinationLine,
     '',
-    'The walk before the stop:',
+    'The route before this pause:',
     `- Stretches crossed: ${stretchesText}`,
     `- Ambience along the way: ${ambienceNotes}`,
     `- Public things passed: ${passedText}`,
-    'Use one or two of these as memory in the scene.',
+    'Weave one or two of these into the scene as observed detail or memory.',
     '',
-    'The stop:',
-    '- The player pressed Stop here.',
-    `- They are at a public point: ${input.stopPlace}`,
-    `- Ambience of the stop: ${input.stopAmbience}`,
+    'This scene’s location:',
+    `- Public point: ${input.stopPlace}`,
+    `- Ambience: ${input.stopAmbience}`,
     residentialLine,
     '',
     beatInstruction,
