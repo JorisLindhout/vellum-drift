@@ -18,6 +18,7 @@
     isOffline: boolean;
     onStopHere: () => void;
     onOpenDirections: () => void;
+    onEndWalk: () => void;
     onDismissError: () => void;
     onDismissNotice: () => void;
   }
@@ -35,6 +36,7 @@
     isOffline,
     onStopHere,
     onOpenDirections,
+    onEndWalk,
     onDismissError,
     onDismissNotice,
   }: Props = $props();
@@ -55,6 +57,25 @@
           <StatusPill tone="warning">Offline</StatusPill>
         {/if}
       </div>
+
+      <button
+        type="button"
+        class="lock-end-btn"
+        aria-label="End walk"
+        title="End walk"
+        disabled={busy}
+        onclick={onEndWalk}
+      >
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="currentColor"
+          aria-hidden="true"
+        >
+          <rect x="3" y="3" width="10" height="10" rx="2" />
+        </svg>
+      </button>
     </header>
 
     <section class="lock-panel" aria-live="polite">
@@ -227,10 +248,42 @@
     gap: var(--space-5);
   }
 
+  .lock-top {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
   .lock-pills {
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-2);
+  }
+
+  .lock-end-btn {
+    flex-shrink: 0;
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    border: 1px solid var(--color-lock-border);
+    background-color: var(--color-lock-panel);
+    color: var(--color-lock-ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: var(--shadow-sm);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+
+  .lock-end-btn:active:not(:disabled) {
+    transform: scale(0.95);
+  }
+
+  .lock-end-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
   }
 
   .lock-panel {

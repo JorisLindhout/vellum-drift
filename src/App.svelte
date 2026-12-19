@@ -49,6 +49,7 @@
     isOffline={walkStore.isOffline}
     onStopHere={() => void walkStore.stopHere()}
     onOpenDirections={() => walkStore.openDirections()}
+    onEndWalk={() => void walkStore.endWalk()}
     onDismissError={() => walkStore.dismissError()}
     onDismissNotice={() => walkStore.dismissNotice()}
   />
