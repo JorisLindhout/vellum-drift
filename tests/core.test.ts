@@ -9,6 +9,7 @@ import {
 import { generateStoryScene, StoryGenerationError } from '../worker/story';
 import { isAtDestination } from '../src/lib/geo';
 import {
+  buildOpeningPrompt,
   buildStoryPrompt,
   chooseNextBeat,
   createQuestSeed,
@@ -139,6 +140,79 @@ describe('story prompt shape and beat selection', () => {
       'arrived_at_destination'
     );
     expect(beat).toBe('ending');
+  });
+
+  it('builds an opening quest prompt introducing the character and mission', () => {
+    const seed = createQuestSeed('quest');
+    const prompt = buildOpeningPrompt({
+      seed,
+      startPlace: 'Market Square',
+      startAmbience: 'public square',
+      isResidential: false,
+      destination: {
+        id: 'node/1',
+        name: 'Alder Green',
+        kind: 'park',
+        ambience: 'park edge',
+        lat: 52.37,
+        lng: 4.895,
+        fictionalReason: 'A chalk mark waits by the path.',
+      },
+    });
+
+    expect(prompt).toContain('short opening third-person fantasy story page');
+    expect(prompt).toContain(seed.title);
+    expect(prompt).toContain('Alder Green');
+    expect(prompt).toContain('explain what the mission is');
+  });
+
+  it('does not count the opening page toward targetStops in chooseNextBeat', () => {
+    const seed = createQuestSeed('quest');
+    seed.targetStops = 2;
+    const beat = chooseNextBeat(
+      'quest',
+      [
+        {
+          id: '0',
+          index: 1,
+          timestamp: Date.now(),
+          place: 'Market Square',
+          ambience: 'public square',
+          beat: 'opening',
+          outcome: 'quest_opening',
+          scene: 'The courier sets out.',
+          wasPartialTrail: false,
+        },
+      ],
+      seed,
+      'arrived_at_destination'
+    );
+    expect(beat).not.toBe('ending');
+  });
+
+  it('builds a closing prompt when ending a drift walk', () => {
+    const seed = createQuestSeed('drift');
+    const prompt = buildStoryPrompt({
+      mode: 'drift',
+      seed,
+      stops: [],
+      trail: {
+        stretches: [],
+        ambienceNotes: [],
+        passedFeatures: [],
+        hasUnrecordedGap: false,
+        sampleCount: 1,
+      },
+      stopPlace: 'Canal Walk',
+      stopAmbience: 'waterfront',
+      isResidential: false,
+      beat: 'ending',
+      outcome: 'walk_ended',
+      destination: null,
+    });
+
+    expect(prompt).toContain('final page of a drift walk');
+    expect(prompt).toContain('closing scene of the story');
   });
 });
 

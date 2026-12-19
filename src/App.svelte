@@ -59,15 +59,23 @@
     position={walkStore.lastKnownPosition}
     destination={walkStore.destination}
     nearbyContext={walkStore.nearbyContext}
+    busy={walkStore.busy}
+    busyMessage={walkStore.busyMessage}
+    errorMessage={walkStore.errorMessage}
     onClose={() => walkStore.closeDirections()}
     onEndWalk={() => void walkStore.endWalk()}
+    onForceEndWalk={() => void walkStore.forceEndWalk()}
   />
 {:else if walkStore.screen === 'story' && walkStore.currentStop}
   <StoryScreen
     stop={walkStore.currentStop}
     questEnded={walkStore.questEnded}
+    busy={walkStore.busy}
+    busyMessage={walkStore.busyMessage}
+    errorMessage={walkStore.errorMessage}
     onContinueWalking={() => walkStore.returnToWalking()}
     onEndWalk={() => void walkStore.endWalk()}
+    onForceEndWalk={() => void walkStore.forceEndWalk()}
   />
 {:else if walkStore.screen === 'record'}
   <RecordScreen

@@ -17,8 +17,12 @@
     position: Coordinates | null;
     destination: QuestDestination | null;
     nearbyContext: PublicAnchor[];
+    busy: boolean;
+    busyMessage: string;
+    errorMessage: string | null;
     onClose: () => void;
     onEndWalk: () => void;
+    onForceEndWalk: () => void;
   }
 
   let {
@@ -26,8 +30,12 @@
     position,
     destination,
     nearbyContext,
+    busy,
+    busyMessage,
+    errorMessage,
     onClose,
     onEndWalk,
+    onForceEndWalk,
   }: Props = $props();
 
   const TILE_URL =
@@ -267,11 +275,26 @@
     </section>
   {/if}
 
+  {#if errorMessage}
+    <Banner
+      tone="error"
+      message={errorMessage}
+      actionLabel="Try ending again"
+      onAction={onEndWalk}
+      secondaryLabel="Skip to walk record"
+      onSecondary={onForceEndWalk}
+    />
+  {/if}
+
+  {#if busy && busyMessage}
+    <p class="dir-busy" aria-live="polite">{busyMessage}</p>
+  {/if}
+
   {#snippet footer()}
-    <Button variant="primary" size="large" fullWidth onclick={onClose}>
+    <Button variant="primary" size="large" fullWidth disabled={busy} onclick={onClose}>
       Close directions
     </Button>
-    <Button variant="ghost" fullWidth onclick={onEndWalk}>
+    <Button variant="ghost" fullWidth disabled={busy} loading={busy} onclick={onEndWalk}>
       End walk
     </Button>
   {/snippet}
@@ -303,6 +326,13 @@
   .dir-reason {
     font-size: var(--text-sm);
     color: var(--color-ink-muted);
+  }
+
+  .dir-busy {
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--color-ink-muted);
+    text-align: center;
   }
 
   .map-frame {

@@ -26,6 +26,7 @@ import {
   fetchStoryScene,
 } from './apiClient';
 import {
+  buildOpeningPrompt,
   buildStoryPrompt,
   chooseNextBeat,
   createDestinationFromAnchor,
@@ -109,6 +110,7 @@ export class WalkStore {
   private watchId: number | null = null;
   private devSimUnsubscribe: (() => void) | null = null;
   private lastTrailEnrichPos: Coordinates | null = null;
+  private autoTriggeredDestinationId: string | null = null;
   private wakeLock = new WakeLockController((status) => {
     this.wakeLockStatus = status;
     if (status === 'refused') {
@@ -249,17 +251,35 @@ export class WalkStore {
     }
   }
 
+  private handlePositionUpdate(coords: Coordinates): void {
+    this.lastKnownPosition = coords;
+    this.trail = {
+      ...this.trail,
+      sampleCount: this.trail.sampleCount + 1,
+    };
+    void this.maybeEnrichTrail(coords);
+    this.persist();
+
+    if (
+      this.mode === 'quest' &&
+      this.destination &&
+      !this.busy &&
+      !this.questEnded &&
+      (this.screen === 'walking' || this.screen === 'directions')
+    ) {
+      const check = isAtDestination(coords, this.destination);
+      if (check.arrived && this.autoTriggeredDestinationId !== this.destination.id) {
+        this.autoTriggeredDestinationId = this.destination.id;
+        void this.stopHere({ autoDetected: true });
+      }
+    }
+  }
+
   private startWatchingLocation(): void {
     if (isDevSimActive()) {
       if (this.devSimUnsubscribe) return;
       this.devSimUnsubscribe = devSim.subscribe((coords) => {
-        this.lastKnownPosition = coords;
-        this.trail = {
-          ...this.trail,
-          sampleCount: this.trail.sampleCount + 1,
-        };
-        void this.maybeEnrichTrail(coords);
-        this.persist();
+        this.handlePositionUpdate(coords);
       });
       return;
     }
@@ -280,13 +300,7 @@ export class WalkStore {
           accuracy: Math.round(pos.coords.accuracy),
           timestamp: pos.timestamp,
         };
-        this.lastKnownPosition = coords;
-        this.trail = {
-          ...this.trail,
-          sampleCount: this.trail.sampleCount + 1,
-        };
-        void this.maybeEnrichTrail(coords);
-        this.persist();
+        this.handlePositionUpdate(coords);
       },
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
@@ -388,6 +402,7 @@ export class WalkStore {
       const seed = createQuestSeed(mode);
       let destination: QuestDestination | null = null;
       let nearbyContext: PublicAnchor[] = [];
+      let initialStops: StopRecord[] = [];
 
       if (mode === 'quest') {
         const places = await fetchPlaces(fix.lat, fix.lng, 650);
@@ -404,22 +419,55 @@ export class WalkStore {
             Math.floor(Math.random() * Math.min(5, places.destinationCandidates.length))
           ];
         destination = createDestinationFromAnchor(chosen);
+
+        this.busyMessage = 'Unsealing the opening page…';
+        const openingPrompt = buildOpeningPrompt({
+          seed,
+          startPlace: places.stopPlace,
+          startAmbience: places.stopAmbience,
+          isResidential: places.isResidential,
+          destination,
+        });
+        const story = await fetchStoryScene({
+          prompt: openingPrompt,
+          beat: 'opening',
+          mode: 'quest',
+          maxTokens: 360,
+        });
+        initialStops = [
+          {
+            id: `${Date.now().toString(36)}-1`,
+            index: 1,
+            timestamp: Date.now(),
+            place: places.stopPlace,
+            ambience: places.stopAmbience,
+            beat: 'opening',
+            outcome: 'quest_opening',
+            scene: story.scene,
+            wasPartialTrail: false,
+          },
+        ];
       }
 
       this.mode = mode;
       this.seed = seed;
       this.destination = destination;
-      this.stops = [];
-      this.currentStopIndex = null;
+      this.autoTriggeredDestinationId = null;
+      this.stops = initialStops;
+      this.currentStopIndex = initialStops.length > 0 ? 0 : null;
       this.questEnded = false;
       this.lastKnownPosition = fix;
       this.lastTrailEnrichPos = fix;
       this.nearbyContext = nearbyContext;
       this.trail = createEmptyTrail();
-      this.screen = 'walking';
 
-      this.startWatchingLocation();
-      await this.wakeLock.request();
+      if (initialStops.length > 0) {
+        this.screen = 'story';
+      } else {
+        this.screen = 'walking';
+        this.startWatchingLocation();
+        await this.wakeLock.request();
+      }
       this.persist();
     } catch (err) {
       if (err instanceof GeoFixError) {
@@ -458,13 +506,15 @@ export class WalkStore {
     this.persist();
   }
 
-  async stopHere(): Promise<void> {
-    if (!this.mode || !this.seed) return;
+  async stopHere(options?: { autoDetected?: boolean }): Promise<void> {
+    if (!this.mode || !this.seed || this.busy) return;
 
     this.errorMessage = null;
     this.noticeMessage = null;
     this.busy = true;
-    this.busyMessage = 'Taking a fresh location fix…';
+    this.busyMessage = options?.autoDetected
+      ? 'Destination reached — taking a fresh location fix…'
+      : 'Taking a fresh location fix…';
 
     try {
       const fix = await getFreshLocationFix();
@@ -567,6 +617,9 @@ export class WalkStore {
       }
       this.persist();
     } catch (err) {
+      if (options?.autoDetected) {
+        this.autoTriggeredDestinationId = null;
+      }
       if (err instanceof GeoFixError) {
         if (err.code === 'PERMISSION_DENIED') {
           this.stopWatchingLocation();
@@ -600,12 +653,13 @@ export class WalkStore {
     this.persist();
   }
 
-  async endWalk(): Promise<void> {
+  private async finishWalkToRecord(): Promise<void> {
     this.stopWatchingLocation();
     await this.wakeLock.release();
     // Clear live location coordinates once the walk ends
     this.lastKnownPosition = null;
     this.destination = null;
+    this.autoTriggeredDestinationId = null;
     this.nearbyContext = [];
     this.trail = createEmptyTrail();
     this.errorMessage = null;
@@ -614,12 +668,93 @@ export class WalkStore {
     this.persist();
   }
 
+  async endWalk(): Promise<void> {
+    if (this.busy) return;
+
+    // If the story already has an ending page or no story was opened yet, go straight to the walk record.
+    if (this.questEnded || this.stops.length === 0 || !this.mode || !this.seed) {
+      await this.finishWalkToRecord();
+      return;
+    }
+
+    this.errorMessage = null;
+    this.noticeMessage = null;
+    this.busy = true;
+    this.busyMessage = 'Unsealing the final page…';
+
+    try {
+      const lastStop = this.stops[this.stops.length - 1];
+      const stopPlace = lastStop?.place ?? 'the public street';
+      const stopAmbience = lastStop?.ambience ?? 'footpath';
+
+      const prompt = buildStoryPrompt({
+        mode: this.mode,
+        seed: this.seed,
+        stops: this.stops,
+        trail: this.trail,
+        stopPlace,
+        stopAmbience,
+        isResidential: stopAmbience === 'quiet houses',
+        beat: 'ending',
+        outcome: 'walk_ended',
+        destination: this.destination,
+        nextDestinationHint: null,
+      });
+
+      const story = await fetchStoryScene({
+        prompt,
+        beat: 'ending',
+        mode: this.mode,
+        maxTokens: 620,
+      });
+
+      const record: StopRecord = {
+        id: `${Date.now().toString(36)}-${this.stops.length + 1}`,
+        index: this.stops.length + 1,
+        timestamp: Date.now(),
+        place: stopPlace,
+        ambience: stopAmbience,
+        beat: 'ending',
+        outcome: 'walk_ended',
+        scene: story.scene,
+        wasPartialTrail: this.trail.hasUnrecordedGap,
+      };
+
+      this.stops = [...this.stops, record];
+      this.currentStopIndex = this.stops.length - 1;
+      this.questEnded = true;
+      this.destination = null;
+      this.autoTriggeredDestinationId = null;
+      this.trail = createEmptyTrail();
+      this.screen = 'story';
+
+      this.stopWatchingLocation();
+      await this.wakeLock.release();
+      this.persist();
+    } catch (err) {
+      if (err instanceof ClientApiError) {
+        this.errorMessage = err.message;
+      } else {
+        this.errorMessage =
+          'The closing page could not be written right now. Try ending the walk again, or skip straight to the walk record.';
+      }
+    } finally {
+      this.busy = false;
+      this.busyMessage = '';
+    }
+  }
+
+  async forceEndWalk(): Promise<void> {
+    await this.finishWalkToRecord();
+  }
+
   startNewWalk(): void {
     this.stopWatchingLocation();
     void this.wakeLock.release();
     this.mode = null;
     this.seed = null;
     this.destination = null;
+    this.autoTriggeredDestinationId = null;
     this.stops = [];
     this.currentStopIndex = null;
     this.trail = createEmptyTrail();

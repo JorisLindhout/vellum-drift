@@ -30,11 +30,15 @@
   );
 
   const outcomeLabel = $derived(
-    outcome === 'arrived_at_destination'
-      ? 'Marked place reached'
-      : outcome === 'off_route_drift'
-        ? 'Off-route drift'
-        : 'Drift stop'
+    outcome === 'quest_opening'
+      ? 'Quest begins'
+      : outcome === 'arrived_at_destination'
+        ? 'Marked place reached'
+        : outcome === 'off_route_drift'
+          ? 'Off-route drift'
+          : outcome === 'walk_ended'
+            ? 'Story concluded'
+            : 'Drift stop'
   );
 </script>
 

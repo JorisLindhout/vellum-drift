@@ -55,6 +55,7 @@ export interface RouteResponse {
 }
 
 export type BeatType =
+  | 'opening'
   | 'discovery'
   | 'bargain'
   | 'false lead'
@@ -64,7 +65,12 @@ export type BeatType =
 
 export type WalkMode = 'quest' | 'drift';
 
-export type StopOutcome = 'arrived_at_destination' | 'off_route_drift' | 'drift';
+export type StopOutcome =
+  | 'quest_opening'
+  | 'arrived_at_destination'
+  | 'off_route_drift'
+  | 'drift'
+  | 'walk_ended';
 
 export interface StoryRequest {
   prompt: string;

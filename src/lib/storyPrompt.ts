@@ -121,7 +121,8 @@ export function chooseNextBeat(
   seed: QuestSeed,
   outcome: StopOutcome
 ): BeatType {
-  const nextIndex = stopsSoFar.length + 1;
+  const walkStops = stopsSoFar.filter((s) => s.beat !== 'opening');
+  const nextIndex = walkStops.length + 1;
 
   if (
     mode === 'quest' &&
@@ -131,7 +132,7 @@ export function chooseNextBeat(
     return 'ending';
   }
 
-  const lastBeat = stopsSoFar[stopsSoFar.length - 1]?.beat;
+  const lastBeat = walkStops[walkStops.length - 1]?.beat;
   const pool = NON_ENDING_BEATS.filter((b) => b !== lastBeat);
 
   if (nextIndex === 1) {
@@ -157,9 +158,49 @@ export function buildQuestSummary(seed: QuestSeed, stops: StopRecord[]): string 
 }
 
 function getWordTargetForBeat(beat: BeatType): string {
+  if (beat === 'opening') return 'about 150 to 200 words';
   if (beat === 'ending') return 'about 300 to 350 words';
   if (beat === 'empty place') return 'about 180 to 220 words';
   return 'about 250 words';
+}
+
+export interface BuildOpeningPromptInput {
+  seed: QuestSeed;
+  startPlace: string;
+  startAmbience: AmbienceLabel;
+  isResidential: boolean;
+  destination: QuestDestination;
+}
+
+export function buildOpeningPrompt(input: BuildOpeningPromptInput): string {
+  const residentialLine = input.isResidential
+    ? '- The surroundings are residential: do not name any private home, house number, or front door, and do not describe any house as enterable.'
+    : '- If the surroundings are residential, do not name any private home or send any character to a private door.';
+
+  return [
+    `Write a short opening third-person fantasy story page of ${getWordTargetForBeat('opening')} in a consistent literary voice.`,
+    '',
+    'Quest seed:',
+    `- Title: ${input.seed.title}`,
+    `- Patron / voice: ${input.seed.patronOrVoice}`,
+    `- Key object carried: ${input.seed.keyObject}`,
+    `- Premise: ${input.seed.premise}`,
+    '',
+    'Starting public ground:',
+    `- Public point: ${input.startPlace}`,
+    `- Ambience: ${input.startAmbience}`,
+    residentialLine,
+    '',
+    'First marked destination:',
+    `- Place: ${input.destination.name} (${input.destination.fictionalReason})`,
+    '',
+    'Instructions:',
+    '- Set the atmospheric low-fantasy tone immediately.',
+    '- Introduce the story’s fictional protagonist by name (third-person limited; never say "the player", "you", or "I").',
+    '- Establish the carried object, the patron or thread, and clearly explain what the mission is.',
+    `- End by sending the protagonist out toward ${input.destination.name}.`,
+    'Return only the scene text.',
+  ].join('\n');
 }
 
 export interface BuildPromptInput {
@@ -209,6 +250,16 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
   const wordTarget = getWordTargetForBeat(input.beat);
 
   if (input.mode === 'drift') {
+    const driftClosingLine =
+      input.beat === 'ending'
+        ? 'This is the closing scene of the story. Bring the protagonist’s wandering to a quiet, satisfying third-person fantasy ending that resolves the carried thread.'
+        : 'End with one next lead, or leave the next stretch open for the journey to continue.';
+
+    const driftContextLine =
+      input.outcome === 'walk_ended'
+        ? 'This is the final page of a drift walk. The protagonist has come to a halt to close the journey here.'
+        : 'This is a drift. The protagonist wandered with no fixed destination and paused here.';
+
     return [
       `Write one third-person fantasy story scene of ${wordTarget} in a consistent literary voice.`,
       '',
@@ -218,7 +269,7 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
       'Last scene:',
       lastScene,
       '',
-      'This is a drift. The protagonist wandered with no fixed destination and paused here.',
+      driftContextLine,
       '',
       'The route before this pause:',
       `- Stretches crossed: ${stretchesText}`,
@@ -234,16 +285,18 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
       beatInstruction,
       partialWalkNote,
       '',
-      'End with one next lead, or leave the next stretch open for the journey to continue.',
+      driftClosingLine,
       'Return only the scene text.',
     ].join('\n');
   }
 
-  // Quest stop (either arrived at marked destination or stopped elsewhere as an off-route drift)
+  // Quest stop (arrived at marked destination, off-route drift, or walk ended early)
   const destinationLine =
     input.outcome === 'arrived_at_destination'
       ? `This is a quest scene. The protagonist has reached the marked public destination: ${input.destination?.name ?? input.stopPlace} (${input.destination?.fictionalReason ?? 'the marked place'}).`
-      : `This is a quest journey, but the protagonist paused elsewhere before reaching the marked place (${input.destination?.name ?? 'the marked place'}). Treat this scene as an off-route turn at their current public spot, then keep the story moving.`;
+      : input.outcome === 'walk_ended'
+        ? `This is the final page of the quest. The protagonist’s walk ends here at ${input.stopPlace}, bringing the mission to a close before any further errands.`
+        : `This is a quest journey, but the protagonist paused elsewhere before reaching the marked place (${input.destination?.name ?? 'the marked place'}). Treat this scene as an off-route turn at their current public spot, then keep the story moving.`;
 
   const endingLine =
     input.beat === 'ending'
