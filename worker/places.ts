@@ -379,12 +379,35 @@ export function buildPlacesFromElements(
   };
 }
 
+export const DEFAULT_OVERPASS_ENDPOINTS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+];
+
+// Server-side Overpass timeout, sent inside the query.
+const QUERY_TIMEOUT_S = 7;
+// Client-side abort per mirror.
+const PER_ENDPOINT_TIMEOUT_MS = 8000;
+// Hard ceiling across all mirrors so a stop never waits forever.
+const TOTAL_LOOKUP_BUDGET_MS = 16000;
+
+/** Comma-separated list from config, or the built-in mirror list when unset. */
+export function parseOverpassEndpoints(config?: string): string[] {
+  const list = (config ?? '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+  return list.length > 0 ? list : DEFAULT_OVERPASS_ENDPOINTS;
+}
+
 export async function lookupPlaces(
   lat: number,
   lng: number,
   radius: number,
-  overpassUrl: string
+  overpassConfig?: string
 ): Promise<PlacesResponse> {
+  const endpoints = parseOverpassEndpoints(overpassConfig);
   const clampedRadius = Math.max(120, Math.min(800, Math.round(radius)));
   const key = cacheKey(lat, lng, clampedRadius);
   const now = Date.now();
@@ -395,7 +418,7 @@ export async function lookupPlaces(
   }
 
   const query = `
-[out:json][timeout:8];
+[out:json][timeout:${QUERY_TIMEOUT_S}];
 (
   nwr(around:${clampedRadius},${lat},${lng})["leisure"~"^(park|garden|common|nature_reserve|playground)$"];
   nwr(around:${clampedRadius},${lat},${lng})["amenity"~"^(marketplace|fountain|library|townhall|community_centre|bench|shelter|drinking_water|place_of_worship)$"];
@@ -408,11 +431,48 @@ export async function lookupPlaces(
 out center 120;
 `.trim();
 
+  const deadline = Date.now() + TOTAL_LOOKUP_BUDGET_MS;
+  const failures: string[] = [];
+
+  for (const endpoint of endpoints) {
+    const remaining = deadline - Date.now();
+    if (remaining < 1000) break;
+
+    try {
+      const elements = await queryOverpass(
+        endpoint,
+        query,
+        Math.min(PER_ENDPOINT_TIMEOUT_MS, remaining)
+      );
+      const result = buildPlacesFromElements(elements, lat, lng, false);
+
+      if (placesCache.size >= MAX_CACHE_ENTRIES) {
+        const oldestKey = placesCache.keys().next().value;
+        if (oldestKey) placesCache.delete(oldestKey);
+      }
+      placesCache.set(key, { expiresAt: now + CACHE_TTL_MS, data: result });
+      return result;
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : String(err);
+      failures.push(`${endpoint} -> ${reason}`);
+    }
+  }
+
+  throw new Error(
+    `All Overpass endpoints failed: ${failures.join('; ') || 'time budget exhausted before any mirror was tried'}`
+  );
+}
+
+async function queryOverpass(
+  endpoint: string,
+  query: string,
+  timeoutMs: number
+): Promise<OverpassElement[]> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 9000);
+  const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const response = await fetch(overpassUrl, {
+    const response = await fetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
@@ -423,23 +483,25 @@ out center 120;
     });
 
     if (!response.ok) {
-      throw new Error(`Overpass HTTP ${response.status}`);
+      throw new Error(`HTTP ${response.status}`);
     }
 
-    const payload = (await response.json()) as { elements?: OverpassElement[] };
-    const result = buildPlacesFromElements(
-      payload.elements ?? [],
-      lat,
-      lng,
-      false
-    );
-
-    if (placesCache.size >= MAX_CACHE_ENTRIES) {
-      const oldestKey = placesCache.keys().next().value;
-      if (oldestKey) placesCache.delete(oldestKey);
+    // Overpass can answer 200 with an HTML error page (e.g. broken database, timeout)
+    // instead of JSON. Surface its message rather than a JSON parse error.
+    const text = await response.text();
+    let payload: { elements?: OverpassElement[]; remark?: string };
+    try {
+      payload = JSON.parse(text) as typeof payload;
+    } catch {
+      const errorLine = /Error\s*:\s*([^\n<]+)/i.exec(text)?.[1]?.trim();
+      throw new Error(
+        `non-JSON response${errorLine ? `: ${errorLine.slice(0, 160)}` : ''}`
+      );
     }
-    placesCache.set(key, { expiresAt: now + CACHE_TTL_MS, data: result });
-    return result;
+    if (payload.remark && /runtime error/i.test(payload.remark)) {
+      throw new Error(`runtime error: ${payload.remark}`);
+    }
+    return payload.elements ?? [];
   } finally {
     clearTimeout(timeout);
   }

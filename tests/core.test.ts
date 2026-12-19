@@ -1,7 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   buildPlacesFromElements,
+  DEFAULT_OVERPASS_ENDPOINTS,
   isPrivateOrUnsafeElement,
+  lookupPlaces,
+  parseOverpassEndpoints,
 } from '../worker/places';
 import { generateStoryScene, StoryGenerationError } from '../worker/story';
 import { isAtDestination } from '../src/lib/geo';
@@ -154,5 +157,81 @@ describe('story generation fails cleanly without canned fallback', () => {
       code: 'STORY_MODEL_UNAVAILABLE',
       status: 503,
     } satisfies Partial<StoryGenerationError>);
+  });
+});
+
+describe('Overpass mirror failover', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const okBody = JSON.stringify({
+    elements: [
+      {
+        type: 'node',
+        id: 9001,
+        lat: 52.3581,
+        lon: 4.8688,
+        tags: { leisure: 'park', name: 'Test Park' },
+      },
+    ],
+  });
+
+  it('parses a comma-separated config and falls back to built-in mirrors when unset', () => {
+    expect(parseOverpassEndpoints('https://a.test/api, https://b.test/api ,')).toEqual([
+      'https://a.test/api',
+      'https://b.test/api',
+    ]);
+    expect(parseOverpassEndpoints(undefined)).toEqual(DEFAULT_OVERPASS_ENDPOINTS);
+    expect(parseOverpassEndpoints('   ')).toEqual(DEFAULT_OVERPASS_ENDPOINTS);
+  });
+
+  it('moves to the next mirror when the first returns 502', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('bad gateway', { status: 502 }))
+      .mockResolvedValueOnce(new Response(okBody, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const result = await lookupPlaces(
+      52.11001,
+      4.11001,
+      450,
+      'https://first.test/api,https://second.test/api'
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe('https://first.test/api');
+    expect(fetchMock.mock.calls[1][0]).toBe('https://second.test/api');
+    expect(result.attribution).toContain('OpenStreetMap');
+  });
+
+  it('treats a 200 with an Overpass runtime error remark as a failure', async () => {
+    const timedOut = JSON.stringify({
+      elements: [],
+      remark: 'runtime error: Query timed out in "query" at line 1',
+    });
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(timedOut, { status: 200 }))
+      .mockResolvedValueOnce(new Response(okBody, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await lookupPlaces(52.12002, 4.12002, 450, 'https://first.test/api,https://second.test/api');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports every failed mirror when all of them fail', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response('busy', { status: 503 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(
+      lookupPlaces(52.13003, 4.13003, 450, 'https://first.test/api,https://second.test/api')
+    ).rejects.toThrow(
+      'All Overpass endpoints failed: https://first.test/api -> HTTP 503; https://second.test/api -> HTTP 503'
+    );
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });

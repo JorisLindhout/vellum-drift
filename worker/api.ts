@@ -12,7 +12,6 @@ export interface WorkerEnv extends StoryEnv {
   ROUTING_API_URL?: string;
 }
 
-const DEFAULT_OVERPASS_URL = 'https://overpass-api.de/api/interpreter';
 const DEFAULT_ROUTING_URL =
   'https://routing.openstreetmap.de/routed-foot/route/v1/foot';
 
@@ -76,10 +75,11 @@ export async function handleApiRequest(
         lat,
         lng,
         radius,
-        env.OVERPASS_API_URL || DEFAULT_OVERPASS_URL
+        env.OVERPASS_API_URL
       );
       return jsonResponse(result, 200);
-    } catch {
+    } catch (err) {
+      console.error('[api/places] Overpass lookup failed:', err);
       return errorResponse(
         'PLACES_LOOKUP_FAILED',
         'Nearby public map data could not be reached right now. Wait a moment and try again.',
