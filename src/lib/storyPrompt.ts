@@ -226,16 +226,23 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
 
   const stretchesText =
     input.trail.stretches.length > 0
-      ? input.trail.stretches.join('; ')
+      ? input.trail.stretches.join(' -> ')
       : 'a short unrecorded stretch';
   const ambienceNotes =
     input.trail.ambienceNotes.length > 0
-      ? input.trail.ambienceNotes.join(', ')
+      ? input.trail.ambienceNotes.join(' -> ')
       : input.stopAmbience;
   const passedText =
     input.trail.passedFeatures.length > 0
       ? input.trail.passedFeatures.join('; ')
       : 'none recorded';
+  const distanceLine =
+    input.trail.distanceMeters >= 30
+      ? `- Distance walked on this leg: about ${input.trail.distanceMeters} meters`
+      : '- Distance walked on this leg: a short stroll';
+
+  const routeInstruction =
+    'Make the actual walked journey part of the story: open the scene by narrating the protagonist’s walk along the recorded stretches, shifts in ambience, and passed landmarks before arriving at this stop.';
 
   const partialWalkNote = input.trail.hasUnrecordedGap
     ? 'Part of the walk was not recorded while the screen was hidden; use only the stretches listed above and do not invent unobserved streets.'
@@ -271,11 +278,12 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
       '',
       driftContextLine,
       '',
-      'The route before this pause:',
-      `- Stretches crossed: ${stretchesText}`,
+      'The actual route walked before this pause:',
+      distanceLine,
+      `- Stretches walked in order: ${stretchesText}`,
       `- Ambience along the way: ${ambienceNotes}`,
-      `- Public things passed: ${passedText}`,
-      'Weave one or two of these into the scene as observed detail or memory.',
+      `- Public landmarks passed: ${passedText}`,
+      routeInstruction,
       '',
       'This scene’s location:',
       `- Public point: ${input.stopPlace}`,
@@ -316,11 +324,12 @@ export function buildStoryPrompt(input: BuildPromptInput): string {
     '',
     destinationLine,
     '',
-    'The route before this pause:',
-    `- Stretches crossed: ${stretchesText}`,
+    'The actual route walked before this pause:',
+    distanceLine,
+    `- Stretches walked in order: ${stretchesText}`,
     `- Ambience along the way: ${ambienceNotes}`,
-    `- Public things passed: ${passedText}`,
-    'Weave one or two of these into the scene as observed detail or memory.',
+    `- Public landmarks passed: ${passedText}`,
+    routeInstruction,
     '',
     'This scene’s location:',
     `- Public point: ${input.stopPlace}`,

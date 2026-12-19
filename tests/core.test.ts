@@ -99,6 +99,7 @@ describe('story prompt shape and beat selection', () => {
         stretches: ['Canal Walk', 'Willow Lane'],
         ambienceNotes: ['waterfront', 'quiet houses'],
         passedFeatures: ['stone footbridge'],
+        distanceMeters: 280,
         hasUnrecordedGap: true,
         sampleCount: 4,
       },
@@ -111,8 +112,10 @@ describe('story prompt shape and beat selection', () => {
     });
 
     expect(prompt).toContain('This is a drift.');
-    expect(prompt).toContain('Canal Walk; Willow Lane');
+    expect(prompt).toContain('about 280 meters');
+    expect(prompt).toContain('Canal Walk -> Willow Lane');
     expect(prompt).toContain('stone footbridge');
+    expect(prompt).toContain('Make the actual walked journey part of the story');
     expect(prompt).toContain('do not name any private home');
     expect(prompt).toContain('Part of the walk was not recorded');
     expect(prompt).toContain('Return only the scene text.');
@@ -200,6 +203,7 @@ describe('story prompt shape and beat selection', () => {
         stretches: [],
         ambienceNotes: [],
         passedFeatures: [],
+        distanceMeters: 0,
         hasUnrecordedGap: false,
         sampleCount: 1,
       },

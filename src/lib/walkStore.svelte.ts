@@ -63,6 +63,7 @@ function createEmptyTrail(): TrailSummary {
     stretches: [],
     ambienceNotes: [],
     passedFeatures: [],
+    distanceMeters: 0,
     hasUnrecordedGap: false,
     sampleCount: 0,
   };
@@ -231,7 +232,9 @@ export class WalkStore {
         typeof saved.currentStopIndex === 'number'
           ? saved.currentStopIndex
           : null;
-      this.trail = saved.trail ?? createEmptyTrail();
+      this.trail = saved.trail
+        ? { ...saved.trail, distanceMeters: saved.trail.distanceMeters ?? 0 }
+        : createEmptyTrail();
       this.lastKnownPosition = saved.lastKnownPosition ?? null;
       this.nearbyContext = Array.isArray(saved.nearbyContext)
         ? saved.nearbyContext
@@ -252,9 +255,24 @@ export class WalkStore {
   }
 
   private handlePositionUpdate(coords: Coordinates): void {
+    let addedDistance = 0;
+    if (this.lastKnownPosition && (coords.accuracy ?? 999) <= 60) {
+      const step = haversineMeters(
+        this.lastKnownPosition.lat,
+        this.lastKnownPosition.lng,
+        coords.lat,
+        coords.lng
+      );
+      // Ignore tiny GPS jitter (< 8m) and implausible single-tick jumps (> 250m)
+      if (step >= 8 && step <= 250) {
+        addedDistance = step;
+      }
+    }
+
     this.lastKnownPosition = coords;
     this.trail = {
       ...this.trail,
+      distanceMeters: Math.round((this.trail.distanceMeters ?? 0) + addedDistance),
       sampleCount: this.trail.sampleCount + 1,
     };
     void this.maybeEnrichTrail(coords);
@@ -359,7 +377,7 @@ export class WalkStore {
         this.lastTrailEnrichPos.lng,
         coords.lat,
         coords.lng
-      ) < 95
+      ) < 60
     ) {
       return;
     }
@@ -369,16 +387,16 @@ export class WalkStore {
       const places = await fetchPlaces(coords.lat, coords.lng, 180);
       this.trail = {
         ...this.trail,
-        stretches: mergeUnique(this.trail.stretches, places.stretches, 5),
+        stretches: mergeUnique(this.trail.stretches, places.stretches, 8),
         ambienceNotes: mergeAmbience(
           this.trail.ambienceNotes,
           places.stopAmbience,
-          4
+          6
         ),
         passedFeatures: mergeUnique(
           this.trail.passedFeatures,
           places.passedFeatures,
-          5
+          8
         ),
       };
       this.nearbyContext = places.nearbyContext;
@@ -526,16 +544,16 @@ export class WalkStore {
 
       const combinedTrail: TrailSummary = {
         ...this.trail,
-        stretches: mergeUnique(this.trail.stretches, places.stretches, 5),
+        stretches: mergeUnique(this.trail.stretches, places.stretches, 8),
         ambienceNotes: mergeAmbience(
           this.trail.ambienceNotes,
           places.stopAmbience,
-          4
+          6
         ),
         passedFeatures: mergeUnique(
           this.trail.passedFeatures,
           places.passedFeatures,
-          5
+          8
         ),
       };
 

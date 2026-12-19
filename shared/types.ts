@@ -93,6 +93,7 @@ export interface TrailSummary {
   stretches: string[];
   ambienceNotes: AmbienceLabel[];
   passedFeatures: string[];
+  distanceMeters: number;
   hasUnrecordedGap: boolean;
   sampleCount: number;
 }
