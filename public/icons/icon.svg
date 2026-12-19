@@ -1,20 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Vellum Drift">
-  <defs>
-    <linearGradient id="seal" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#3c2a6b" />
-      <stop offset="48%" stop-color="#1e6b6b" />
-      <stop offset="100%" stop-color="#b66335" />
-    </linearGradient>
-  </defs>
-  <rect width="512" height="512" rx="112" fill="url(#seal)" />
-  <rect x="88" y="88" width="336" height="336" rx="64" fill="#faf7f0" fill-opacity="0.94" />
-  <path
-    d="M174 166 L256 346 L338 166"
-    fill="none"
-    stroke="#2b2140"
-    stroke-width="34"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <circle cx="256" cy="176" r="18" fill="#b66335" />
+  <rect width="512" height="512" rx="112" fill="#212d40" />
+  <path d="M80 116 L212 84 L248 152 L192 224 L98 206 Z" fill="#f3f5f8" />
+  <path d="M112 144 L210 124 M148 104 L168 206" stroke="#b8c3d4" stroke-width="10" stroke-linecap="round" />
+  <path d="M276 286 L402 264 L436 346 L366 428 L262 396 Z" fill="#f3f5f8" />
+  <path d="M294 344 L408 324 M346 280 L360 404" stroke="#b8c3d4" stroke-width="10" stroke-linecap="round" />
+  <path d="M168 176 C158 310, 290 198, 344 336" fill="none" stroke="#c8645b" stroke-width="34" stroke-linecap="round" />
+  <path d="M358 368 L302 326 L372 302 Z" fill="#c8645b" />
+  <circle cx="168" cy="176" r="22" fill="#212d40" stroke="#c8645b" stroke-width="16" />
 </svg>
