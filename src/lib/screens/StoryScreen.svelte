@@ -11,9 +11,12 @@
     busy: boolean;
     busyMessage: string;
     errorMessage: string | null;
+    pendingAbandonConfirm: boolean;
     onContinueWalking: () => void;
     onEndWalk: () => void;
     onForceEndWalk: () => void;
+    onConfirmAbandon: () => void;
+    onCancelAbandon: () => void;
   }
 
   let {
@@ -22,9 +25,12 @@
     busy,
     busyMessage,
     errorMessage,
+    pendingAbandonConfirm,
     onContinueWalking,
     onEndWalk,
     onForceEndWalk,
+    onConfirmAbandon,
+    onCancelAbandon,
   }: Props = $props();
 </script>
 
@@ -41,6 +47,17 @@
 
   {#if busy && busyMessage}
     <p class="story-busy" aria-live="polite">{busyMessage}</p>
+  {/if}
+
+  {#if pendingAbandonConfirm}
+    <Banner
+      tone="warning"
+      message="You have not walked anywhere yet. Abandon this walk without an ending or record?"
+      actionLabel="Abandon walk"
+      onAction={onConfirmAbandon}
+      secondaryLabel="Keep walking"
+      onSecondary={onCancelAbandon}
+    />
   {/if}
 
   {#if errorMessage}

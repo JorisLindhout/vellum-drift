@@ -19,6 +19,7 @@ import {
   haversineMeters,
   isAtDestination,
 } from './geo';
+import { evaluateMovement, formatMovementNotice } from './movement';
 import { devSim, isDevSimActive } from './devSim.svelte';
 import {
   ClientApiError,
@@ -60,6 +61,8 @@ interface PersistedWalkState {
   currentStopIndex: number | null;
   trail: TrailSummary;
   lastKnownPosition: Coordinates | null;
+  lastAnchorPosition: Coordinates | null;
+  lastAnchorTimestamp: number | null;
   nearbyContext: PublicAnchor[];
   questEnded: boolean;
 }
@@ -137,8 +140,11 @@ export class WalkStore {
   currentStopIndex = $state<number | null>(null);
   trail = $state<TrailSummary>(createEmptyTrail());
   lastKnownPosition = $state<Coordinates | null>(null);
+  lastAnchorPosition = $state<Coordinates | null>(null);
+  lastAnchorTimestamp = $state<number | null>(null);
   nearbyContext = $state<PublicAnchor[]>([]);
   questEnded = $state(false);
+  pendingAbandonConfirm = $state(false);
 
   busy = $state(false);
   busyMessage = $state('');
@@ -164,6 +170,10 @@ export class WalkStore {
 
   currentStop = $derived(
     this.currentStopIndex !== null ? (this.stops[this.currentStopIndex] ?? null) : null
+  );
+
+  hasRealWalkedStops = $derived(
+    this.stops.some((s) => s.outcome !== 'quest_opening')
   );
 
   async init(): Promise<void> {
@@ -245,6 +255,8 @@ export class WalkStore {
       currentStopIndex: this.currentStopIndex,
       trail: this.trail,
       lastKnownPosition: keepLocation ? this.lastKnownPosition : null,
+      lastAnchorPosition: keepLocation ? this.lastAnchorPosition : null,
+      lastAnchorTimestamp: keepLocation ? this.lastAnchorTimestamp : null,
       nearbyContext: keepLocation ? this.nearbyContext : [],
       questEnded: this.questEnded,
     };
@@ -277,10 +289,16 @@ export class WalkStore {
         ? { ...saved.trail, distanceMeters: saved.trail.distanceMeters ?? 0 }
         : createEmptyTrail();
       this.lastKnownPosition = saved.lastKnownPosition ?? null;
+      this.lastAnchorPosition = saved.lastAnchorPosition ?? null;
+      this.lastAnchorTimestamp =
+        typeof saved.lastAnchorTimestamp === 'number'
+          ? saved.lastAnchorTimestamp
+          : null;
       this.nearbyContext = Array.isArray(saved.nearbyContext)
         ? saved.nearbyContext
         : [];
       this.questEnded = Boolean(saved.questEnded);
+      this.pendingAbandonConfirm = false;
     } catch {
       // Ignore corrupt saved state
     }
@@ -516,7 +534,10 @@ export class WalkStore {
       this.stops = initialStops;
       this.currentStopIndex = initialStops.length > 0 ? 0 : null;
       this.questEnded = false;
+      this.pendingAbandonConfirm = false;
       this.lastKnownPosition = fix;
+      this.lastAnchorPosition = fix;
+      this.lastAnchorTimestamp = Date.now();
       this.lastTrailEnrichPos = fix;
       this.nearbyContext = nearbyContext;
       this.trail = createEmptyTrail();
@@ -556,12 +577,14 @@ export class WalkStore {
 
   openDirections(): void {
     this.errorMessage = null;
+    this.pendingAbandonConfirm = false;
     this.screen = 'directions';
     this.persist();
   }
 
   closeDirections(): void {
     this.errorMessage = null;
+    this.pendingAbandonConfirm = false;
     this.screen = 'walking';
     this.persist();
   }
@@ -571,6 +594,7 @@ export class WalkStore {
 
     this.errorMessage = null;
     this.noticeMessage = null;
+    this.pendingAbandonConfirm = false;
     this.busy = true;
     this.busyMessage = options?.autoDetected
       ? 'Destination reached — taking a fresh location fix…'
@@ -579,6 +603,28 @@ export class WalkStore {
     try {
       const fix = await getFreshLocationFix();
       this.lastKnownPosition = fix;
+
+      if (
+        !options?.autoDetected &&
+        this.lastAnchorPosition &&
+        this.lastAnchorTimestamp !== null
+      ) {
+        const movement = evaluateMovement({
+          anchorPosition: this.lastAnchorPosition,
+          anchorTimestamp: this.lastAnchorTimestamp,
+          currentPosition: fix,
+          now: Date.now(),
+          trailDistanceMeters: this.trail.distanceMeters,
+        });
+        if (!movement.hasMoved) {
+          this.noticeMessage = formatMovementNotice(
+            movement,
+            this.hasRealWalkedStops
+          );
+          this.persist();
+          return;
+        }
+      }
 
       this.busyMessage = 'Reading the public ground around you…';
       const places: PlacesResponse = await fetchPlaces(fix.lat, fix.lng, 450);
@@ -666,8 +712,10 @@ export class WalkStore {
       this.currentStopIndex = this.stops.length - 1;
       this.questEnded = beat === 'ending';
       this.destination = this.questEnded ? null : nextDestination;
-      // Reset trail for the next stretch after this stop
+      // Reset trail and update anchor for the next stretch after this stop
       this.trail = createEmptyTrail();
+      this.lastAnchorPosition = fix;
+      this.lastAnchorTimestamp = Date.now();
       this.lastTrailEnrichPos = fix;
       this.screen = 'story';
 
@@ -707,6 +755,7 @@ export class WalkStore {
       return;
     }
     this.errorMessage = null;
+    this.pendingAbandonConfirm = false;
     this.screen = 'walking';
     this.startWatchingLocation();
     void this.wakeLock.request();
@@ -718,25 +767,54 @@ export class WalkStore {
     await this.wakeLock.release();
     // Clear live location coordinates once the walk ends
     this.lastKnownPosition = null;
+    this.lastAnchorPosition = null;
+    this.lastAnchorTimestamp = null;
     this.destination = null;
     this.autoTriggeredDestinationId = null;
     this.nearbyContext = [];
     this.trail = createEmptyTrail();
+    this.pendingAbandonConfirm = false;
     this.errorMessage = null;
     this.noticeMessage = null;
     this.screen = 'record';
     this.persist();
   }
 
+  private hasMovedSinceAnchor(): boolean {
+    if (
+      !this.lastAnchorPosition ||
+      this.lastAnchorTimestamp === null ||
+      !this.lastKnownPosition
+    ) {
+      return false;
+    }
+    return evaluateMovement({
+      anchorPosition: this.lastAnchorPosition,
+      anchorTimestamp: this.lastAnchorTimestamp,
+      currentPosition: this.lastKnownPosition,
+      now: Date.now(),
+      trailDistanceMeters: this.trail.distanceMeters,
+    }).hasMoved;
+  }
+
   async endWalk(): Promise<void> {
     if (this.busy) return;
 
-    // If the story already has an ending page or no story was opened yet, go straight to the walk record.
-    if (this.questEnded || this.stops.length === 0 || !this.mode || !this.seed) {
+    // If the story already has an ending page, go straight to the walk record.
+    if (this.questEnded || !this.mode || !this.seed) {
       await this.finishWalkToRecord();
       return;
     }
 
+    const movedSinceAnchor = this.hasMovedSinceAnchor();
+    const hasActuallyWalked = this.hasRealWalkedStops || movedSinceAnchor;
+
+    if (!hasActuallyWalked) {
+      this.pendingAbandonConfirm = true;
+      return;
+    }
+
+    this.pendingAbandonConfirm = false;
     this.errorMessage = null;
     this.noticeMessage = null;
     this.busy = true;
@@ -744,17 +822,48 @@ export class WalkStore {
 
     try {
       const lastStop = this.stops[this.stops.length - 1];
-      const stopPlace = lastStop?.place ?? 'the public street';
-      const stopAmbience = lastStop?.ambience ?? 'footpath';
+      let stopPlace = lastStop?.place ?? 'the public street';
+      let stopAmbience = lastStop?.ambience ?? 'footpath';
+      let isResidential = stopAmbience === 'quiet houses';
+      let trailForEnding = this.trail;
+
+      if (movedSinceAnchor && this.lastKnownPosition && !this.isOffline) {
+        try {
+          const places = await fetchPlaces(
+            this.lastKnownPosition.lat,
+            this.lastKnownPosition.lng,
+            450
+          );
+          stopPlace = places.stopPlace;
+          stopAmbience = places.stopAmbience;
+          isResidential = places.isResidential;
+          trailForEnding = {
+            ...this.trail,
+            stretches: mergeUnique(this.trail.stretches, places.stretches, 8),
+            ambienceNotes: mergeAmbience(
+              this.trail.ambienceNotes,
+              places.stopAmbience,
+              6
+            ),
+            passedFeatures: mergeUnique(
+              this.trail.passedFeatures,
+              places.passedFeatures,
+              8
+            ),
+          };
+        } catch {
+          // Fall back to last stop's place if lookup fails while ending
+        }
+      }
 
       const prompt = buildStoryPrompt({
         mode: this.mode,
         seed: this.seed,
         stops: this.stops,
-        trail: this.trail,
+        trail: trailForEnding,
         stopPlace,
         stopAmbience,
-        isResidential: stopAmbience === 'quiet houses',
+        isResidential,
         beat: 'ending',
         outcome: 'walk_ended',
         destination: this.destination,
@@ -804,6 +913,14 @@ export class WalkStore {
     }
   }
 
+  confirmAbandonWalk(): void {
+    this.startNewWalk();
+  }
+
+  cancelAbandonWalk(): void {
+    this.pendingAbandonConfirm = false;
+  }
+
   async forceEndWalk(): Promise<void> {
     await this.finishWalkToRecord();
   }
@@ -819,8 +936,11 @@ export class WalkStore {
     this.currentStopIndex = null;
     this.trail = createEmptyTrail();
     this.lastKnownPosition = null;
+    this.lastAnchorPosition = null;
+    this.lastAnchorTimestamp = null;
     this.nearbyContext = [];
     this.questEnded = false;
+    this.pendingAbandonConfirm = false;
     this.errorMessage = null;
     this.noticeMessage = null;
     this.screen = 'start';

@@ -50,9 +50,12 @@
     noticeMessage={walkStore.noticeMessage}
     wakeLockStatus={walkStore.wakeLockStatus}
     isOffline={walkStore.isOffline}
+    pendingAbandonConfirm={walkStore.pendingAbandonConfirm}
     onStopHere={() => void walkStore.stopHere()}
     onOpenDirections={() => walkStore.openDirections()}
     onEndWalk={() => void walkStore.endWalk()}
+    onConfirmAbandon={() => walkStore.confirmAbandonWalk()}
+    onCancelAbandon={() => walkStore.cancelAbandonWalk()}
     onDismissError={() => walkStore.dismissError()}
     onDismissNotice={() => walkStore.dismissNotice()}
   />
@@ -65,9 +68,12 @@
     busy={walkStore.busy}
     busyMessage={walkStore.busyMessage}
     errorMessage={walkStore.errorMessage}
+    pendingAbandonConfirm={walkStore.pendingAbandonConfirm}
     onClose={() => walkStore.closeDirections()}
     onEndWalk={() => void walkStore.endWalk()}
     onForceEndWalk={() => void walkStore.forceEndWalk()}
+    onConfirmAbandon={() => walkStore.confirmAbandonWalk()}
+    onCancelAbandon={() => walkStore.cancelAbandonWalk()}
   />
 {:else if walkStore.screen === 'story' && walkStore.currentStop}
   <StoryScreen
@@ -76,9 +82,12 @@
     busy={walkStore.busy}
     busyMessage={walkStore.busyMessage}
     errorMessage={walkStore.errorMessage}
+    pendingAbandonConfirm={walkStore.pendingAbandonConfirm}
     onContinueWalking={() => walkStore.returnToWalking()}
     onEndWalk={() => void walkStore.endWalk()}
     onForceEndWalk={() => void walkStore.forceEndWalk()}
+    onConfirmAbandon={() => walkStore.confirmAbandonWalk()}
+    onCancelAbandon={() => walkStore.cancelAbandonWalk()}
   />
 {:else if walkStore.screen === 'record'}
   <RecordScreen

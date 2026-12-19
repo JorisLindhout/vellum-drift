@@ -21,9 +21,12 @@
     busy: boolean;
     busyMessage: string;
     errorMessage: string | null;
+    pendingAbandonConfirm: boolean;
     onClose: () => void;
     onEndWalk: () => void;
     onForceEndWalk: () => void;
+    onConfirmAbandon: () => void;
+    onCancelAbandon: () => void;
   }
 
   let {
@@ -34,9 +37,12 @@
     busy,
     busyMessage,
     errorMessage,
+    pendingAbandonConfirm,
     onClose,
     onEndWalk,
     onForceEndWalk,
+    onConfirmAbandon,
+    onCancelAbandon,
   }: Props = $props();
 
   const TILE_URL =
@@ -274,6 +280,17 @@
         {/each}
       </ul>
     </Surface>
+  {/if}
+
+  {#if pendingAbandonConfirm}
+    <Banner
+      tone="warning"
+      message="You have not walked anywhere yet. Abandon this walk without an ending or record?"
+      actionLabel="Abandon walk"
+      onAction={onConfirmAbandon}
+      secondaryLabel="Keep walking"
+      onSecondary={onCancelAbandon}
+    />
   {/if}
 
   {#if errorMessage}

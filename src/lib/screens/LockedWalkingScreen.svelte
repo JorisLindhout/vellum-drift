@@ -17,9 +17,12 @@
     noticeMessage: string | null;
     wakeLockStatus: WakeLockStatus;
     isOffline: boolean;
+    pendingAbandonConfirm: boolean;
     onStopHere: () => void;
     onOpenDirections: () => void;
     onEndWalk: () => void;
+    onConfirmAbandon: () => void;
+    onCancelAbandon: () => void;
     onDismissError: () => void;
     onDismissNotice: () => void;
   }
@@ -35,9 +38,12 @@
     noticeMessage,
     wakeLockStatus,
     isOffline,
+    pendingAbandonConfirm,
     onStopHere,
     onOpenDirections,
     onEndWalk,
+    onConfirmAbandon,
+    onCancelAbandon,
     onDismissError,
     onDismissNotice,
   }: Props = $props();
@@ -101,6 +107,17 @@
         {/if}
       </div>
     </Surface>
+
+    {#if pendingAbandonConfirm}
+      <Banner
+        tone="warning"
+        message="You have not walked anywhere yet. Abandon this walk without an ending or record?"
+        actionLabel="Abandon walk"
+        onAction={onConfirmAbandon}
+        secondaryLabel="Keep walking"
+        onSecondary={onCancelAbandon}
+      />
+    {/if}
 
     {#if errorMessage}
       <Banner
