@@ -8,7 +8,7 @@ import {
 } from './story';
 
 export interface WorkerEnv extends StoryEnv {
-  OVERPASS_API_URL?: string;
+  GEOAPIFY_API_KEY?: string;
   ROUTING_API_URL?: string;
 }
 
@@ -71,15 +71,13 @@ export async function handleApiRequest(
     }
 
     try {
-      const result = await lookupPlaces(
-        lat,
-        lng,
-        radius,
-        env.OVERPASS_API_URL
-      );
+      if (!env.GEOAPIFY_API_KEY) {
+        throw new Error('GEOAPIFY_API_KEY is not set');
+      }
+      const result = await lookupPlaces(lat, lng, radius, env.GEOAPIFY_API_KEY);
       return jsonResponse(result, 200);
     } catch (err) {
-      console.error('[api/places] Overpass lookup failed:', err);
+      console.error('[api/places] Geoapify lookup failed:', err);
       return errorResponse(
         'PLACES_LOOKUP_FAILED',
         'Nearby public map data could not be reached right now. Wait a moment and try again.',

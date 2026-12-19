@@ -28,6 +28,8 @@ npm run dev:worker # Run the Cloudflare Worker locally via Wrangler
 
 Vellum Drift requires a phone-class device with GPS in a secure context. Opening the app in a desktop browser (even in a narrow window) displays the capability explanation screen instead of starting a walk.
 
+For desktop testing, `npm run dev` shows a **DEV GPS** bar at the bottom of the page. It simulates a position (presets, manual lat/lng, 50 m nudges, or jump to the quest destination) so you can walk a quest without a phone. The bar is never included in production builds.
+
 To test the walking loop on a real phone during local development:
 
 1. Expose your local dev server over HTTPS (for example via a local HTTPS tunnel or LAN TLS proxy) because mobile browsers require a secure context for Geolocation and Wake Lock.
@@ -62,12 +64,16 @@ Directions load **MapLibre GL** lazily only when you tap **Directions**, and rel
 - This app does **not** prefetch large areas, does **not** hide attribution, and requests tiles only for the visible Directions view.
 - Before any public release, set `VITE_TILE_URL` to a commercial or self-hosted tile source whose terms allow public traffic.
 
-### Overpass place lookups & walking router
+### Geoapify place lookups & walking router
 
-- `/api/places` queries the public Overpass API (`OVERPASS_API_URL`, defaulting to `https://overpass-api.de/api/interpreter`) and caches lookups in memory by a ~55 m grid cell for 10 minutes.
+- `/api/places` queries the [Geoapify Places API](https://apidocs.geoapify.com/docs/places/), which is built on OpenStreetMap data. It needs a free `GEOAPIFY_API_KEY` (no card required, 3,000 credits/day on the free plan).
+  - Local `npm run dev`: put the key in `.env`.
+  - Local `npm run dev:worker`: put the key in `.dev.vars` (gitignored) as `GEOAPIFY_API_KEY=...`.
+  - Deployed Worker: `npx wrangler secret put GEOAPIFY_API_KEY`.
+- Results are cached in memory by a ~110 m grid cell for 10 minutes. Geoapify permits caching, and the free plan requires the "Powered by Geoapify" credit shown in Directions.
 - Residential rule: private houses, house numbers, driveways, and motorways are filtered out as destinations. Quiet residential lanes can color the atmosphere, while destinations remain reachable public ground.
 - `/api/route` queries a public OSRM foot router (`ROUTING_API_URL`, defaulting to `https://routing.openstreetmap.de/routed-foot/route/v1/foot`). If routing fails, Directions still shows the map, your position, and the destination pin without blocking the walk.
-- A later public release should run its own cached or hosted Overpass/place index and walking router rather than relying on shared public endpoints.
+- A later public release should move to a paid Geoapify plan (or its own cached OSM place index) and a walking router that does not depend on shared public endpoints.
 
 ## Story model setup (Cloudflare Workers AI)
 

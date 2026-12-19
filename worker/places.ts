@@ -2,9 +2,9 @@ import type { AmbienceLabel, PlacesResponse, PublicAnchor } from '../shared/type
 
 export const OSM_ATTRIBUTION = '© OpenStreetMap contributors';
 
-interface OverpassElement {
+interface PlaceElement {
   type: 'node' | 'way' | 'relation';
-  id: number;
+  id: number | string;
   lat?: number;
   lon?: number;
   center?: { lat: number; lon: number };
@@ -37,7 +37,7 @@ export function haversineMeters(
 }
 
 function cacheKey(lat: number, lng: number, radius: number): string {
-  // ~55m grid rounding to share nearby lookups without over-querying Overpass
+  // ~110m grid rounding (3 decimals) to share nearby lookups without over-querying Geoapify
   return `${lat.toFixed(3)}:${lng.toFixed(3)}:${radius}`;
 }
 
@@ -265,13 +265,12 @@ export function classifyAnchor(
 }
 
 export function buildPlacesFromElements(
-  elements: OverpassElement[],
+  elements: PlaceElement[],
   originLat: number,
   originLng: number,
   cached: boolean
 ): PlacesResponse {
   const anchors: PublicAnchor[] = [];
-  const seenNames = new Set<string>();
 
   for (const el of elements) {
     const lat = el.lat ?? el.center?.lat;
@@ -288,14 +287,22 @@ export function buildPlacesFromElements(
       dist
     );
     if (!anchor) continue;
-
-    const dedupeKey = `${anchor.kind}:${anchor.name.toLowerCase()}`;
-    if (seenNames.has(dedupeKey) && anchor.kind === 'street') continue;
-    seenNames.add(dedupeKey);
     anchors.push(anchor);
   }
 
   anchors.sort((a, b) => (a.distanceMeters ?? 9999) - (b.distanceMeters ?? 9999));
+
+  // Keep only the nearest copy of each name. Dense footpaths and parks otherwise repeat
+  // the same place many times (one per segment or entrance).
+  const seenNames = new Set<string>();
+  const uniqueAnchors = anchors.filter((anchor) => {
+    const key = `${anchor.kind === 'street' ? 'street' : 'place'}:${anchor.name.toLowerCase()}`;
+    if (seenNames.has(key)) return false;
+    seenNames.add(key);
+    return true;
+  });
+  anchors.length = 0;
+  anchors.push(...uniqueAnchors);
 
   const immediateAnchors = anchors.filter((a) => (a.distanceMeters ?? 9999) <= 130);
   const nearestPublicSpot = immediateAnchors.find((a) => a.kind !== 'street');
@@ -375,39 +382,175 @@ export function buildPlacesFromElements(
     destinationCandidates: fallbackCandidates,
     nearbyContext,
     cached,
-    attribution: OSM_ATTRIBUTION,
+    attribution: `${OSM_ATTRIBUTION}. ${GEOAPIFY_ATTRIBUTION}`,
   };
 }
 
-export const DEFAULT_OVERPASS_ENDPOINTS = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
+export const GEOAPIFY_PLACES_URL = 'https://api.geoapify.com/v2/places';
+export const GEOAPIFY_ATTRIBUTION = 'Powered by Geoapify';
+
+// Geoapify category keys we request. Each one maps onto a tag the classifier already reads.
+// Buildings are deliberately not requested, so private homes never reach the classifier.
+// Places and streets are requested separately: footpaths and benches are dense enough
+// to crowd roads out of a single capped response.
+const PLACE_CATEGORIES = [
+  'leisure.park',
+  'leisure.playground',
+  'natural.water',
+  'man_made.bridge',
+  'tourism.attraction.viewpoint',
+  'tourism.attraction.artwork',
+  'tourism.attraction.fountain',
+  'tourism.information',
+  'tourism.sights.memorial',
+  'tourism.sights.city_hall',
+  'amenity.bench',
+  'amenity.drinking_water',
+  'commercial.marketplace',
+  'education.library',
+  'religion.place_of_worship',
+  'activity.community_center',
+  'service.social_facility.shelter',
+  'public_transport.bus',
+  'public_transport.platform',
+  'public_transport.tram',
+  'public_transport.train',
 ];
 
-// Server-side Overpass timeout, sent inside the query.
-const QUERY_TIMEOUT_S = 7;
-// Client-side abort per mirror.
-const PER_ENDPOINT_TIMEOUT_MS = 8000;
-// Hard ceiling across all mirrors so a stop never waits forever.
-const TOTAL_LOOKUP_BUDGET_MS = 16000;
+const FOOTPATH_CATEGORIES = [
+  'highway.footway',
+  'highway.path',
+  'highway.cycleway',
+  'highway.pedestrian',
+  'highway.steps',
+];
 
-/** Comma-separated list from config, or the built-in mirror list when unset. */
-export function parseOverpassEndpoints(config?: string): string[] {
-  const list = (config ?? '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-  return list.length > 0 ? list : DEFAULT_OVERPASS_ENDPOINTS;
+const ROAD_CATEGORIES = [
+  'highway.residential',
+  'highway.living_street',
+  'highway.primary',
+  'highway.secondary',
+  'highway.tertiary',
+];
+
+const PLACE_LIMIT = 80;
+const FOOTPATH_LIMIT = 60;
+const ROAD_LIMIT = 40;
+const LOOKUP_TIMEOUT_MS = 8000;
+
+interface GeoapifyFeature {
+  geometry?: { type?: string; coordinates?: [number, number] };
+  properties?: {
+    place_id?: string;
+    name?: string;
+    lat?: number;
+    lon?: number;
+    categories?: string[];
+  };
+}
+
+/** Maps one Geoapify category key onto the OSM-style tags the classifier reads. */
+export function tagsFromGeoapifyCategory(category: string): Record<string, string> | null {
+  const [top, second, third, fourth] = category.split('.');
+
+  switch (top) {
+    case 'leisure':
+      if (second === 'park') {
+        if (third === 'garden' || third === 'nature_reserve') return { leisure: third };
+        return { leisure: 'park' };
+      }
+      if (second === 'playground') return { leisure: 'playground' };
+      return null;
+    case 'natural':
+      return second === 'water' ? { natural: 'water' } : null;
+    case 'waterway':
+      return { waterway: 'yes' };
+    case 'man_made':
+      return second === 'bridge' ? { man_made: 'bridge' } : null;
+    case 'tourism':
+      if (second === 'attraction') {
+        if (third === 'viewpoint') return { tourism: 'viewpoint' };
+        if (third === 'artwork') return { tourism: 'artwork' };
+        if (third === 'fountain') return { amenity: 'fountain' };
+        return null;
+      }
+      if (second === 'information') return { tourism: 'information' };
+      if (second === 'sights') {
+        if (third === 'city_hall') return { amenity: 'townhall' };
+        if (third === 'memorial') {
+          if (fourth === 'monument') return { historic: 'monument' };
+          if (fourth === 'wayside_cross') return { historic: 'wayside_cross' };
+          return { historic: 'memorial' };
+        }
+      }
+      return null;
+    case 'amenity':
+      if (second === 'bench') return { amenity: 'bench' };
+      if (second === 'drinking_water') return { amenity: 'drinking_water' };
+      return null;
+    case 'commercial':
+      return second === 'marketplace' ? { amenity: 'marketplace' } : null;
+    case 'education':
+      return second === 'library' ? { amenity: 'library' } : null;
+    case 'religion':
+      return second === 'place_of_worship' ? { amenity: 'place_of_worship' } : null;
+    case 'activity':
+      return second === 'community_center' ? { amenity: 'community_centre' } : null;
+    case 'service':
+      return second === 'social_facility' && third === 'shelter'
+        ? { amenity: 'shelter' }
+        : null;
+    case 'public_transport':
+      if (second === 'bus') return { highway: 'bus_stop' };
+      if (second === 'platform') return { public_transport: 'platform' };
+      if (second === 'tram') return { railway: 'tram_stop' };
+      if (second === 'train') return { railway: 'station' };
+      return null;
+    case 'highway':
+      if (!second) return null;
+      // highway.primary.link -> primary_link, matching OSM tag values.
+      return { highway: third === 'link' ? `${second}_link` : second };
+    default:
+      return null;
+  }
+}
+
+/** Converts Geoapify GeoJSON features into classifier-ready elements. */
+export function geoapifyFeaturesToElements(features: GeoapifyFeature[]): PlaceElement[] {
+  const elements: PlaceElement[] = [];
+
+  for (const feature of features) {
+    const props = feature.properties;
+    if (!props?.place_id) continue;
+
+    const coords = feature.geometry?.coordinates;
+    const lng = coords?.[0] ?? props.lon;
+    const lat = coords?.[1] ?? props.lat;
+    if (typeof lat !== 'number' || typeof lng !== 'number') continue;
+
+    const tags: Record<string, string> = {};
+    for (const category of props.categories ?? []) {
+      const mapped = tagsFromGeoapifyCategory(category);
+      if (!mapped) continue;
+      for (const [key, value] of Object.entries(mapped)) {
+        if (!(key in tags)) tags[key] = value;
+      }
+    }
+    if (props.name) tags.name = props.name;
+
+    elements.push({ type: 'node', id: props.place_id, lat, lon: lng, tags });
+  }
+
+  return elements;
 }
 
 export async function lookupPlaces(
   lat: number,
   lng: number,
   radius: number,
-  overpassConfig?: string
+  apiKey: string,
+  baseUrl: string = GEOAPIFY_PLACES_URL
 ): Promise<PlacesResponse> {
-  const endpoints = parseOverpassEndpoints(overpassConfig);
   const clampedRadius = Math.max(120, Math.min(800, Math.round(radius)));
   const key = cacheKey(lat, lng, clampedRadius);
   const now = Date.now();
@@ -417,91 +560,70 @@ export async function lookupPlaces(
     return { ...cached.data, cached: true };
   }
 
-  const query = `
-[out:json][timeout:${QUERY_TIMEOUT_S}];
-(
-  nwr(around:${clampedRadius},${lat},${lng})["leisure"~"^(park|garden|common|nature_reserve|playground)$"];
-  nwr(around:${clampedRadius},${lat},${lng})["amenity"~"^(marketplace|fountain|library|townhall|community_centre|bench|shelter|drinking_water|place_of_worship)$"];
-  nwr(around:${clampedRadius},${lat},${lng})["tourism"~"^(viewpoint|artwork|information)$"];
-  nwr(around:${clampedRadius},${lat},${lng})["historic"~"^(monument|memorial|wayside_cross|ruins)$"];
-  nwr(around:${clampedRadius},${lat},${lng})["highway"~"^(bus_stop|pedestrian|footway|path|cycleway|steps|residential|living_street|tertiary|secondary|primary|unclassified)$"];
-  nwr(around:${clampedRadius},${lat},${lng})["bridge"="yes"];
-  nwr(around:${clampedRadius},${lat},${lng})["place"="square"];
-);
-out center 120;
-`.trim();
+  const shared = {
+    filter: `circle:${lng},${lat},${clampedRadius}`,
+    bias: `proximity:${lng},${lat}`,
+    lang: 'en',
+    apiKey,
+  };
 
-  const deadline = Date.now() + TOTAL_LOOKUP_BUDGET_MS;
-  const failures: string[] = [];
+  const [places, footpaths, roads] = await Promise.all([
+    fetchGeoapifyFeatures(baseUrl, {
+      ...shared,
+      categories: PLACE_CATEGORIES.join(','),
+      limit: PLACE_LIMIT,
+    }),
+    fetchGeoapifyFeatures(baseUrl, {
+      ...shared,
+      categories: FOOTPATH_CATEGORIES.join(','),
+      limit: FOOTPATH_LIMIT,
+    }),
+    fetchGeoapifyFeatures(baseUrl, {
+      ...shared,
+      categories: ROAD_CATEGORIES.join(','),
+      limit: ROAD_LIMIT,
+    }),
+  ]);
 
-  for (const endpoint of endpoints) {
-    const remaining = deadline - Date.now();
-    if (remaining < 1000) break;
+  const elements = geoapifyFeaturesToElements([...places, ...footpaths, ...roads]);
+  const result = buildPlacesFromElements(elements, lat, lng, false);
 
-    try {
-      const elements = await queryOverpass(
-        endpoint,
-        query,
-        Math.min(PER_ENDPOINT_TIMEOUT_MS, remaining)
-      );
-      const result = buildPlacesFromElements(elements, lat, lng, false);
-
-      if (placesCache.size >= MAX_CACHE_ENTRIES) {
-        const oldestKey = placesCache.keys().next().value;
-        if (oldestKey) placesCache.delete(oldestKey);
-      }
-      placesCache.set(key, { expiresAt: now + CACHE_TTL_MS, data: result });
-      return result;
-    } catch (err) {
-      const reason = err instanceof Error ? err.message : String(err);
-      failures.push(`${endpoint} -> ${reason}`);
-    }
+  if (placesCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = placesCache.keys().next().value;
+    if (oldestKey) placesCache.delete(oldestKey);
   }
-
-  throw new Error(
-    `All Overpass endpoints failed: ${failures.join('; ') || 'time budget exhausted before any mirror was tried'}`
-  );
+  placesCache.set(key, { expiresAt: now + CACHE_TTL_MS, data: result });
+  return result;
 }
 
-async function queryOverpass(
-  endpoint: string,
-  query: string,
-  timeoutMs: number
-): Promise<OverpassElement[]> {
+async function fetchGeoapifyFeatures(
+  baseUrl: string,
+  params: Record<string, string | number>
+): Promise<GeoapifyFeature[]> {
+  const url = new URL(baseUrl);
+  for (const [name, value] of Object.entries(params)) {
+    url.searchParams.set(name, String(value));
+  }
+
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  const timeout = setTimeout(() => controller.abort(), LOOKUP_TIMEOUT_MS);
 
   try {
-    const response = await fetch(endpoint, {
-      method: 'POST',
+    const response = await fetch(url, {
       headers: {
-        'Content-Type': 'application/x-www-form-urlencoded;charset=UTF-8',
+        Accept: 'application/json',
         'User-Agent': 'VellumDriftPrototype/0.1 (personal walking fiction prototype)',
       },
-      body: `data=${encodeURIComponent(query)}`,
       signal: controller.signal,
     });
 
+    // Never include the URL in the error: it carries the API key.
     if (!response.ok) {
-      throw new Error(`HTTP ${response.status}`);
+      throw new Error(`Geoapify HTTP ${response.status}`);
     }
 
-    // Overpass can answer 200 with an HTML error page (e.g. broken database, timeout)
-    // instead of JSON. Surface its message rather than a JSON parse error.
-    const text = await response.text();
-    let payload: { elements?: OverpassElement[]; remark?: string };
-    try {
-      payload = JSON.parse(text) as typeof payload;
-    } catch {
-      const errorLine = /Error\s*:\s*([^\n<]+)/i.exec(text)?.[1]?.trim();
-      throw new Error(
-        `non-JSON response${errorLine ? `: ${errorLine.slice(0, 160)}` : ''}`
-      );
-    }
-    if (payload.remark && /runtime error/i.test(payload.remark)) {
-      throw new Error(`runtime error: ${payload.remark}`);
-    }
-    return payload.elements ?? [];
+    const payload = (await response.json()) as { features?: GeoapifyFeature[] };
+    return payload.features ?? [];
   } finally {
     clearTimeout(timeout);
   }

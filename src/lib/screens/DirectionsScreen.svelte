@@ -245,6 +245,7 @@
     <div class="map-attribution">
       <p>
         Map data <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>.
+        Place data <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Powered by Geoapify</a>.
       </p>
       <p class="map-attribution__note">
         Prototype raster tiles from the public OpenStreetMap tile server are for personal testing only; tiles load only for this open view and a public release requires a dedicated tile host.

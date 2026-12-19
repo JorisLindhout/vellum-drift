@@ -45,8 +45,8 @@ function localApiBridgePlugin(): Plugin {
               envVars.CLOUDFLARE_API_TOKEN || process.env.CLOUDFLARE_API_TOKEN,
             WORKERS_AI_MODEL:
               envVars.WORKERS_AI_MODEL || process.env.WORKERS_AI_MODEL,
-            OVERPASS_API_URL:
-              envVars.OVERPASS_API_URL || process.env.OVERPASS_API_URL,
+            GEOAPIFY_API_KEY:
+              envVars.GEOAPIFY_API_KEY || process.env.GEOAPIFY_API_KEY,
             ROUTING_API_URL:
               envVars.ROUTING_API_URL || process.env.ROUTING_API_URL,
           };
