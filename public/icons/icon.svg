@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Vellum Drift">
+  <defs>
+    <linearGradient id="seal" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#3c2a6b" />
+      <stop offset="48%" stop-color="#1e6b6b" />
+      <stop offset="100%" stop-color="#b66335" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#seal)" />
+  <rect x="88" y="88" width="336" height="336" rx="64" fill="#faf7f0" fill-opacity="0.94" />
+  <path
+    d="M174 166 L256 346 L338 166"
+    fill="none"
+    stroke="#2b2140"
+    stroke-width="34"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <circle cx="256" cy="176" r="18" fill="#b66335" />
+</svg>
