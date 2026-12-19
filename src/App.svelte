@@ -9,6 +9,7 @@
   import StoryScreen from './lib/screens/StoryScreen.svelte';
   import RecordScreen from './lib/screens/RecordScreen.svelte';
   import DevSimBar from './lib/components/DevSimBar.svelte';
+  import Atmosphere from './lib/components/Atmosphere.svelte';
 
   const isDev = import.meta.env.DEV;
 
@@ -16,6 +17,8 @@
     void walkStore.init();
   });
 </script>
+
+<Atmosphere />
 
 {#if walkStore.screen === 'checking'}
   <Screen title="Vellum Drift" label="Checking device capabilities">

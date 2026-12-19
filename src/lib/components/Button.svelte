@@ -43,6 +43,7 @@
 </button>
 
 <style>
+  /* Primary is the only filled control. Everything else is a text action. */
   .vd-btn {
     display: inline-flex;
     align-items: center;
@@ -51,8 +52,9 @@
     min-height: var(--touch-target);
     min-width: var(--touch-target);
     padding: var(--space-3) var(--space-5);
-    border-radius: var(--radius-md);
     border: none;
+    border-radius: var(--radius-pill);
+    background-color: transparent;
     font-family: var(--font-sans);
     font-size: var(--text-base);
     font-weight: 600;
@@ -62,66 +64,72 @@
     cursor: pointer;
     user-select: none;
     touch-action: manipulation;
-    backdrop-filter: blur(var(--blur-md)) saturate(1.25);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.25);
     transition:
-      background-color var(--motion-fast) var(--ease-standard),
-      box-shadow var(--motion-fast) var(--ease-standard),
+      background-color var(--motion-base) var(--ease-standard),
+      box-shadow var(--motion-base) var(--ease-standard),
+      filter var(--motion-fast) var(--ease-standard),
       transform var(--motion-fast) var(--ease-standard);
   }
 
   .vd-btn--large {
-    min-height: 3.75rem;
+    min-height: 3.5rem;
     padding: var(--space-4) var(--space-6);
-    border-radius: var(--radius-lg);
-    font-size: 1.09375rem;
+    font-size: 1.0625rem;
   }
 
   .vd-btn--full {
     width: 100%;
   }
 
+  /* Solid luminous amber pill with a soft glass sheen and warm glow */
   .vd-btn--primary {
-    background-color: var(--color-accent);
+    background-color: var(--color-accent-solid);
     color: var(--color-accent-ink);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.36),
-      var(--shadow-sm);
+      inset 0 1px 0 rgba(255, 255, 255, 0.5),
+      0 12px 32px -10px rgba(244, 190, 122, 0.55);
   }
 
   .vd-btn--primary:hover:not(:disabled) {
-    background-color: var(--color-accent-hover);
+    filter: brightness(1.05);
   }
 
-  .vd-btn--secondary {
-    background-color: var(--color-secondary-bg);
-    color: var(--color-secondary-ink);
-    box-shadow:
-      inset 0 1px 0 var(--color-specular),
-      var(--shadow-sm);
+  /* Text action with a fine underline, no fill */
+  .vd-btn--secondary,
+  .vd-btn--ghost {
+    padding-inline: var(--space-2);
+    min-width: 0;
+    color: var(--color-ink);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: rgba(243, 245, 248, 0.45);
+    text-underline-offset: 0.35em;
   }
 
-  .vd-btn--secondary:hover:not(:disabled) {
-    background-color: var(--color-secondary-hover);
+  .vd-btn--secondary:hover:not(:disabled),
+  .vd-btn--ghost:hover:not(:disabled) {
+    text-decoration-color: var(--color-ink);
   }
 
   .vd-btn--ghost {
-    background-color: transparent;
-    color: var(--color-ink);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
+    color: var(--color-ink-muted);
+    text-decoration-line: none;
   }
 
   .vd-btn--ghost:hover:not(:disabled) {
-    background-color: var(--color-surface-subtle);
+    color: var(--color-ink);
+    text-decoration-line: underline;
   }
 
+  /* Destructive action: coral text, no fill */
   .vd-btn--danger {
-    background-color: var(--color-danger-bg);
-    color: var(--color-danger-ink);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 216, 216, 0.14),
-      var(--shadow-sm);
+    padding-inline: var(--space-2);
+    min-width: 0;
+    color: var(--color-danger-accent);
+    text-decoration-line: underline;
+    text-decoration-thickness: 1.5px;
+    text-decoration-color: rgba(255, 179, 179, 0.5);
+    text-underline-offset: 0.35em;
   }
 
   .vd-btn:active:not(:disabled) {

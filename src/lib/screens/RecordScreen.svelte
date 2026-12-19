@@ -29,21 +29,24 @@
   {/snippet}
 
   {#if stops.length === 0}
-    <div class="rec-empty">
-      <p>
-        You ended the walk before stopping to open a page. Start a new Quest or Drift whenever you are ready to walk again.
-      </p>
-    </div>
+    <p class="rec-empty">
+      You ended the walk before stopping to open a page. Start a new Quest or Drift whenever you are ready to walk again.
+    </p>
   {:else}
-    <ol class="rec-list">
+    <!-- Route thread: each stop is a point along one line, no containers. -->
+    <ol class="rec-thread">
       {#each stops as stop (stop.id)}
-        <li class="rec-item">
-          <div class="rec-item__top">
-            <span class="rec-item__num">Stop {stop.index}</span>
-            <StatusPill tone="neutral">{stop.ambience}</StatusPill>
+        <li class="rec-stop">
+          <span class="rec-stop__dot" aria-hidden="true"></span>
+          <div class="rec-stop__body">
+            <p class="rec-stop__meta">
+              <span>Stop {stop.index}</span>
+              <span aria-hidden="true">·</span>
+              <span>{stop.ambience}</span>
+            </p>
+            <h2 class="rec-stop__place">{stop.place}</h2>
+            <p class="rec-stop__beat">Turn: {stop.beat}</p>
           </div>
-          <h2 class="rec-item__place">{stop.place}</h2>
-          <p class="rec-item__beat">Turn: {stop.beat}</p>
         </li>
       {/each}
     </ol>
@@ -65,11 +68,12 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: var(--space-2);
+    gap: var(--space-3);
   }
 
   .rec-title {
     font-size: var(--text-xl);
+    color: var(--color-ink);
   }
 
   .rec-sub {
@@ -78,58 +82,83 @@
   }
 
   .rec-empty {
-    background-color: var(--color-surface);
-    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
-    color: var(--color-ink-muted);
     font-size: var(--text-base);
-    box-shadow: inset 0 1px 0 var(--color-hairline);
+    line-height: var(--leading-normal);
+    color: var(--color-ink-muted);
+    max-width: var(--measure-reading);
   }
 
-  .rec-list {
+  .rec-thread {
     list-style: none;
     margin: 0;
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
   }
 
-  .rec-item {
-    background-color: var(--color-surface);
-    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    border-radius: var(--radius-md);
-    padding: var(--space-4);
+  .rec-stop {
+    position: relative;
+    padding: 0 0 var(--space-6) var(--space-6);
+  }
+
+  /* Vertical route line joining the stops */
+  .rec-stop::before {
+    content: '';
+    position: absolute;
+    left: 0.375rem;
+    top: 1.2rem;
+    bottom: 0;
+    width: 2px;
+    border-radius: 1px;
+    background: linear-gradient(
+      180deg,
+      rgba(244, 190, 122, 0.7),
+      rgba(243, 245, 248, 0.14)
+    );
+  }
+
+  .rec-stop:last-child {
+    padding-bottom: 0;
+  }
+
+  .rec-stop:last-child::before {
+    display: none;
+  }
+
+  .rec-stop__dot {
+    position: absolute;
+    left: 0;
+    top: 0.3rem;
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    background-color: var(--color-accent-solid);
+    box-shadow: 0 0 0 4px rgba(244, 190, 122, 0.18);
+  }
+
+  .rec-stop__body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
-    box-shadow: inset 0 1px 0 var(--color-hairline);
+    gap: var(--space-1);
   }
 
-  .rec-item__top {
+  .rec-stop__meta {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    flex-wrap: wrap;
     gap: var(--space-2);
-  }
-
-  .rec-item__num {
     font-size: var(--text-xs);
-    font-weight: 700;
+    font-weight: 600;
+    letter-spacing: 0.03em;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
     color: var(--color-ink-muted);
   }
 
-  .rec-item__place {
+  .rec-stop__place {
     font-size: var(--text-lg);
     color: var(--color-ink);
   }
 
-  .rec-item__beat {
+  .rec-stop__beat {
     font-size: var(--text-sm);
     color: var(--color-ink-muted);
     text-transform: capitalize;

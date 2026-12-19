@@ -16,7 +16,7 @@
 
   /* High-contrast legible ink (WCAG AA/AAA verified) */
   --color-ink: #f3f5f8;
-  --color-ink-muted: #b8c3d4;
+  --color-ink-muted: #cdd7e6;
 
   /* Translucent luminous amber primary accent (complementary to #212D40) */
   --color-accent: rgba(244, 190, 122, 0.84);
@@ -34,7 +34,7 @@
 
   /* Semantic translucent tones (WCAG AA verified even over bright gradient) */
   --color-danger-bg: rgba(92, 26, 36, 0.72);
-  --color-danger-accent: #f08080;
+  --color-danger-accent: #ffb3b3;
   --color-danger-ink: #ffd8d8;
 
   --color-warning-bg: rgba(76, 52, 18, 0.74);
@@ -61,7 +61,7 @@
   --color-lock-panel: rgba(17, 21, 28, 0.48);
   --color-lock-pill: rgba(17, 21, 28, 0.52);
   --color-lock-ink: #f3f5f8;
-  --color-lock-muted: #d5dfec;
+  --color-lock-muted: #cdd7e6;
 
   /* Contemporary mobile-first typography */
   --font-serif: 'Literata', 'Iowan Old Style', Georgia, serif;

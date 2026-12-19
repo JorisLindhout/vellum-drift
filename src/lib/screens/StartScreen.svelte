@@ -60,38 +60,45 @@
     <Banner tone="info" message={busyMessage} />
   {/if}
 
-  <div class="mode-cards">
-    <section class="mode-card" aria-labelledby="quest-heading">
-      <h2 id="quest-heading" class="mode-card__title">Quest</h2>
-      <p class="mode-card__desc">
-        The app picks a reachable public landmark nearby and a fictional reason to walk there. Leave the route anytime and the story still follows you.
-      </p>
-      <Button
-        variant="primary"
-        size="large"
-        fullWidth
-        disabled={busy || isOffline}
-        loading={busy}
-        onclick={() => onStart('quest')}
-      >
-        Start a Quest
-      </Button>
+  <div class="start-choices">
+    <section class="choice" aria-labelledby="quest-heading">
+      <div class="choice__copy">
+        <h2 id="quest-heading" class="choice__title">Quest</h2>
+        <p class="choice__desc">
+          The app picks a reachable public landmark nearby and a fictional reason to walk there. Leave the route anytime and the story still follows you.
+        </p>
+      </div>
+      <div class="choice__action choice__action--full">
+        <Button
+          variant="primary"
+          size="large"
+          fullWidth
+          disabled={busy || isOffline}
+          loading={busy}
+          onclick={() => onStart('quest')}
+        >
+          Start a Quest
+        </Button>
+      </div>
     </section>
 
-    <section class="mode-card" aria-labelledby="drift-heading">
-      <h2 id="drift-heading" class="mode-card__title">Drift</h2>
-      <p class="mode-card__desc">
-        No destination pin. Walk wherever public streets take you, then press Stop here to unseal a page shaped by the stretch you crossed.
-      </p>
-      <Button
-        variant="secondary"
-        size="large"
-        fullWidth
-        disabled={busy || isOffline}
-        onclick={() => onStart('drift')}
-      >
-        Start a Drift
-      </Button>
+    <section class="choice" aria-labelledby="drift-heading">
+      <div class="choice__copy">
+        <h2 id="drift-heading" class="choice__title">Drift</h2>
+        <p class="choice__desc">
+          No destination pin. Walk wherever public streets take you, then press Stop here to unseal a page shaped by the stretch you crossed.
+        </p>
+      </div>
+      <div class="choice__action">
+        <Button
+          variant="secondary"
+          size="large"
+          disabled={busy || isOffline}
+          onclick={() => onStart('drift')}
+        >
+          Start a Drift <span aria-hidden="true">→</span>
+        </Button>
+      </div>
     </section>
   </div>
 
@@ -125,39 +132,50 @@
     max-width: var(--measure-reading);
   }
 
-  .mode-cards {
+  /* No containers: each mode is open type on the atmosphere, separated by air. */
+  .start-choices {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-7);
+    margin-top: var(--space-4);
+  }
+
+  .choice {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
   }
 
-  .mode-card {
-    background-color: var(--color-surface);
-    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
+  .choice__copy {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    box-shadow:
-      inset 0 1px 0 var(--color-hairline),
-      var(--shadow-sm);
+    gap: var(--space-2);
   }
 
-  .mode-card__title {
-    font-size: var(--text-lg);
+  .choice__title {
+    font-size: var(--text-xl);
     color: var(--color-ink);
   }
 
-  .mode-card__desc {
+  .choice__desc {
     font-size: var(--text-base);
     line-height: var(--leading-normal);
     color: var(--color-ink-muted);
   }
 
+  .choice__action {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .choice__action--full {
+    align-items: stretch;
+  }
+
   .start-footnote {
     font-size: var(--text-sm);
+    line-height: var(--leading-normal);
     color: var(--color-ink-muted);
     margin-top: auto;
   }
