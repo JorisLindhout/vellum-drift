@@ -13,7 +13,7 @@ export interface WorkersAiBinding {
       max_tokens?: number;
       temperature?: number;
     }
-  ): Promise<{ response?: string } | string>;
+  ): Promise<unknown>;
 }
 
 export interface StoryEnv {
@@ -53,17 +53,39 @@ export class StoryGenerationError extends Error {
   }
 }
 
+function extractResponseValue(value: unknown): string {
+  if (typeof value === 'string') return value.trim();
+  if (value && typeof value === 'object') {
+    // Workers AI automatically parses JSON-shaped model outputs into objects in `response`.
+    return JSON.stringify(value);
+  }
+  return '';
+}
+
+function extractChoicesText(obj: Record<string, unknown>): string {
+  if (!Array.isArray(obj.choices) || obj.choices.length === 0) return '';
+  const first = obj.choices[0] as Record<string, unknown> | undefined;
+  if (!first || typeof first !== 'object') return '';
+  if (first.message && typeof first.message === 'object') {
+    const content = (first.message as Record<string, unknown>).content;
+    if (typeof content === 'string') return content.trim();
+  }
+  if (typeof first.text === 'string') return first.text.trim();
+  return '';
+}
+
 function extractText(result: unknown): string {
   if (typeof result === 'string') return result.trim();
   if (result && typeof result === 'object') {
     const obj = result as Record<string, unknown>;
-    if (typeof obj.response === 'string') return obj.response.trim();
-    if (
-      obj.result &&
-      typeof obj.result === 'object' &&
-      typeof (obj.result as Record<string, unknown>).response === 'string'
-    ) {
-      return ((obj.result as Record<string, unknown>).response as string).trim();
+    if ('response' in obj && obj.response !== undefined && obj.response !== null) {
+      const text = extractResponseValue(obj.response);
+      if (text) return text;
+    }
+    const choicesText = extractChoicesText(obj);
+    if (choicesText) return choicesText;
+    if (obj.result && typeof obj.result === 'object') {
+      return extractText(obj.result);
     }
   }
   return '';

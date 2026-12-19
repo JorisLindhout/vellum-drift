@@ -400,6 +400,38 @@ describe('story premise generation and variety', () => {
       generateSeedText({ prompt: 'Invent a premise for a low-fantasy walk story.' }, {})
     ).rejects.toMatchObject({ code: 'STORY_MODEL_UNAVAILABLE', status: 503 });
   });
+
+  it('serializes JSON objects auto-parsed by Workers AI in response', async () => {
+    const parsedSeed = {
+      title: 'The Salt Clock',
+      patron: 'Bram, a lock-keeper with chalk on his sleeves',
+      keyObject: 'a tin whistle that only sounds in fog',
+      premise: 'A bell went missing from the canal tower before dawn.',
+    };
+    const res = await generateSeedText(
+      { prompt: 'Invent a premise.' },
+      {
+        AI: {
+          run: async () => ({ response: parsedSeed }),
+        },
+      }
+    );
+    expect(JSON.parse(res.text)).toEqual(parsedSeed);
+  });
+
+  it('extracts text from OpenAI-compatible choices responses', async () => {
+    const res = await generateSeedText(
+      { prompt: 'Invent a premise.' },
+      {
+        AI: {
+          run: async () => ({
+            choices: [{ message: { content: '{"title":"The Salt Clock"}' } }],
+          }),
+        },
+      }
+    );
+    expect(res.text).toBe('{"title":"The Salt Clock"}');
+  });
 });
 
 describe('Geoapify place lookup', () => {
