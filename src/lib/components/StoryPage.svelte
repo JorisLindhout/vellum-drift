@@ -68,14 +68,6 @@
 
 <style>
   .vd-story {
-    background-color: var(--color-surface);
-    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
-    box-shadow:
-      inset 0 1px 0 var(--color-hairline),
-      var(--shadow-sm);
     display: flex;
     flex-direction: column;
     gap: var(--space-5);

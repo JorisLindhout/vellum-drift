@@ -81,17 +81,24 @@
     width: 100%;
   }
 
-  /* Solid luminous amber pill with a soft glass sheen and warm glow */
+  /* Translucent smoked-amber glass pill */
   .vd-btn--primary {
-    background-color: var(--color-accent-solid);
+    background-color: var(--color-accent);
     color: var(--color-accent-ink);
+    backdrop-filter: blur(var(--blur-md)) saturate(1.3);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.3);
     box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.5),
-      0 12px 32px -10px rgba(244, 190, 122, 0.55);
+      inset 0 1px 0 rgba(255, 226, 184, 0.34),
+      inset 0 0 0 1px rgba(244, 190, 122, 0.24),
+      0 10px 28px -12px rgba(244, 190, 122, 0.35);
   }
 
   .vd-btn--primary:hover:not(:disabled) {
-    filter: brightness(1.05);
+    background-color: var(--color-accent-hover);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 226, 184, 0.44),
+      inset 0 0 0 1px rgba(244, 190, 122, 0.36),
+      0 12px 32px -10px rgba(244, 190, 122, 0.45);
   }
 
   /* Text action with a fine underline, no fill */

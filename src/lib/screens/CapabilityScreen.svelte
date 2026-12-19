@@ -25,7 +25,7 @@
     </div>
   {/snippet}
 
-  <div class="cap-card">
+  <div class="cap-body">
     <p class="cap-lead">{copy.explanation}</p>
     <p class="cap-next">{copy.nextStep}</p>
 
@@ -61,22 +61,15 @@
   }
 
   .cap-title {
-    font-size: var(--text-xl);
+    font-size: var(--text-2xl);
     color: var(--color-ink);
   }
 
-  .cap-card {
-    background-color: var(--color-surface);
-    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
+  .cap-body {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    box-shadow:
-      inset 0 1px 0 var(--color-hairline),
-      var(--shadow-sm);
+    gap: var(--space-5);
+    max-width: var(--measure-reading);
   }
 
   .cap-lead {
@@ -87,18 +80,20 @@
 
   .cap-next {
     font-size: var(--text-base);
-    font-weight: 600;
+    font-weight: 500;
     color: var(--color-ink);
-    padding: var(--space-3) var(--space-4);
-    background-color: var(--color-surface-subtle);
-    border-radius: var(--radius-md);
+    padding-left: var(--space-4);
+    border-left: 2px solid var(--color-accent-solid);
   }
 
   .cap-subhead {
-    font-size: var(--text-base);
+    font-size: var(--text-xs);
     font-family: var(--font-sans);
-    font-weight: 700;
-    margin-bottom: var(--space-2);
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
+    margin-bottom: var(--space-3);
   }
 
   .cap-list ul {
@@ -114,6 +109,6 @@
     font-size: var(--text-sm);
     color: var(--color-ink-muted);
     border-top: 1px solid var(--color-hairline);
-    padding-top: var(--space-3);
+    padding-top: var(--space-4);
   }
 </style>

@@ -18,11 +18,11 @@
   --color-ink: #f3f5f8;
   --color-ink-muted: #cdd7e6;
 
-  /* Translucent luminous amber primary accent (complementary to #212D40) */
-  --color-accent: rgba(244, 190, 122, 0.84);
-  --color-accent-hover: rgba(248, 206, 148, 0.92);
+  /* Translucent smoked-amber glass primary accent (complementary to #212D40) */
+  --color-accent: rgba(244, 190, 122, 0.18);
+  --color-accent-hover: rgba(244, 190, 122, 0.26);
   --color-accent-solid: #f4be7a;
-  --color-accent-ink: #11151c;
+  --color-accent-ink: #fff6e8;
 
   /* Translucent frosted secondary controls */
   --color-secondary-bg: rgba(54, 65, 86, 0.46);
