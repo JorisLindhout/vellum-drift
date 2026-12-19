@@ -1,7 +1,7 @@
 {
   "name": "Vellum Drift",
   "short_name": "Vellum Drift",
-  "description": "A walking fantasy story sealed while you move and opened when you stop.",
+  "description": "Installable English PWA for drifting through fantasy stories. Wander public streets with your phone, with or without a quest. Your walk writes the story: route, landmarks, and atmosphere become the narrative. Each pause opens a new low-fantasy scene at a public stop. Built with Svelte, Cloudflare Workers AI, MapLibre, and OpenStreetMap.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
