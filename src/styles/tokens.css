@@ -1,0 +1,156 @@
+:root {
+  color-scheme: light dark;
+
+  /* Light palette (warm vellum, high outdoor contrast) */
+  --color-bg: #faf7f0;
+  --color-surface: #ffffff;
+  --color-surface-subtle: #f1ece1;
+  --color-ink: #181614;
+  --color-ink-muted: #4d4740;
+  --color-border: #cfc6b6;
+
+  --color-accent: #4f2d7f;
+  --color-accent-hover: #3d2166;
+  --color-accent-ink: #ffffff;
+
+  --color-secondary-bg: #ffffff;
+  --color-secondary-hover: #f1ece1;
+  --color-secondary-ink: #181614;
+  --color-secondary-border: #8c8274;
+
+  --color-focus: #1558b0;
+
+  --color-danger-bg: #fdf2f2;
+  --color-danger-border: #b91c1c;
+  --color-danger-ink: #7f1d1d;
+
+  --color-warning-bg: #fef9eb;
+  --color-warning-border: #9a5b13;
+  --color-warning-ink: #6b3c07;
+
+  --color-info-bg: #eef4fb;
+  --color-info-border: #1d5ea8;
+  --color-info-ink: #143d6b;
+
+  --color-success-bg: #edf7f0;
+  --color-success-border: #1f6f43;
+  --color-success-ink: #124a2b;
+
+  /* Lock screen expressive morphing colors (light mode) */
+  --lock-c1: #4b3178;
+  --lock-c2: #1c6b6e;
+  --lock-c3: #b86234;
+  --lock-c4: #8c375e;
+  --lock-base: #2a213d;
+  --color-lock-panel: rgba(250, 247, 240, 0.92);
+  --color-lock-ink: #181614;
+  --color-lock-muted: #47413a;
+  --color-lock-border: rgba(24, 22, 20, 0.16);
+
+  /* Typography */
+  --font-serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, 'Times New Roman', serif;
+  --font-sans: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+
+  --text-xs: 0.8125rem;
+  --text-sm: 0.9375rem;
+  --text-base: 1.0625rem;
+  --text-story: 1.1875rem;
+  --text-lg: 1.375rem;
+  --text-xl: 1.75rem;
+  --text-2xl: 2.125rem;
+
+  --leading-tight: 1.25;
+  --leading-normal: 1.55;
+  --leading-story: 1.7;
+
+  /* Spacing */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --space-7: 2.75rem;
+  --space-8: 3.5rem;
+
+  /* Radii */
+  --radius-sm: 0.5rem;
+  --radius-md: 0.875rem;
+  --radius-lg: 1.25rem;
+  --radius-pill: 9999px;
+
+  /* Layout & touch */
+  --touch-target: 3.25rem; /* 52px >= 48px */
+  --measure-reading: 60ch;
+  --max-screen-width: 40rem;
+
+  /* Elevation */
+  --shadow-sm: 0 1px 2px rgba(24, 22, 20, 0.08);
+  --shadow-md: 0 8px 24px rgba(24, 22, 20, 0.14);
+
+  /* Motion */
+  --motion-fast: 120ms;
+  --motion-base: 220ms;
+  --motion-slow: 420ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-bg: #121115;
+    --color-surface: #1b1920;
+    --color-surface-subtle: #25222d;
+    --color-ink: #f4f0e8;
+    --color-ink-muted: #c4bcb0;
+    --color-border: #3e3948;
+
+    --color-accent: #c8a9ff;
+    --color-accent-hover: #d8c2ff;
+    --color-accent-ink: #16121f;
+
+    --color-secondary-bg: #221f29;
+    --color-secondary-hover: #2d2936;
+    --color-secondary-ink: #f4f0e8;
+    --color-secondary-border: #6f677d;
+
+    --color-focus: #8ec5ff;
+
+    --color-danger-bg: #2e1416;
+    --color-danger-border: #f87171;
+    --color-danger-ink: #fecaca;
+
+    --color-warning-bg: #2b2110;
+    --color-warning-border: #f59e0b;
+    --color-warning-ink: #fde68a;
+
+    --color-info-bg: #132236;
+    --color-info-border: #60a5fa;
+    --color-info-ink: #dbeafe;
+
+    --color-success-bg: #11291c;
+    --color-success-border: #4ade80;
+    --color-success-ink: #bbf7d0;
+
+    /* Lock screen expressive morphing colors (dark mode) */
+    --lock-c1: #3b2266;
+    --lock-c2: #12545a;
+    --lock-c3: #8c4620;
+    --lock-c4: #6b2248;
+    --lock-base: #130f1e;
+    --color-lock-panel: rgba(18, 17, 21, 0.90);
+    --color-lock-ink: #f4f0e8;
+    --color-lock-muted: #cbc3b8;
+    --color-lock-border: rgba(244, 240, 232, 0.22);
+
+    --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.4);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+}
