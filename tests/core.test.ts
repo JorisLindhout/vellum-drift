@@ -6,14 +6,52 @@ import {
   lookupPlaces,
   tagsFromGeoapifyCategory,
 } from '../worker/places';
-import { generateStoryScene, StoryGenerationError } from '../worker/story';
+import {
+  generateSeedText,
+  generateStoryScene,
+  StoryGenerationError,
+} from '../worker/story';
 import { isAtDestination } from '../src/lib/geo';
 import {
   buildOpeningPrompt,
+  buildSeedPrompt,
   buildStoryPrompt,
   chooseNextBeat,
-  createQuestSeed,
+  createDestinationFromAnchor,
+  parseQuestSeed,
 } from '../src/lib/storyPrompt';
+import {
+  loadVariety,
+  pickUnused,
+  rememberSeed,
+  type VarietyStorage,
+} from '../src/lib/variety';
+import type { QuestSeed } from '../shared/types';
+
+function testSeed(mode: 'quest' | 'drift'): QuestSeed {
+  const seed = parseQuestSeed(
+    JSON.stringify({
+      title: 'The Lantern Ledger',
+      patron: 'Maren, an archivist with soot on her cuffs',
+      keyObject: 'a wax-sealed brass tube that hums faintly',
+      premise: 'A courier vanished before dusk, leaving chalk marks along the open streets.',
+    }),
+    mode,
+    'test-seed'
+  );
+  if (!seed) throw new Error('fixture seed did not parse');
+  return seed;
+}
+
+function memoryStorage(): VarietyStorage {
+  const data = new Map<string, string>();
+  return {
+    getItem: (key) => data.get(key) ?? null,
+    setItem: (key, value) => {
+      data.set(key, value);
+    },
+  };
+}
 
 describe('places classification and residential rule', () => {
   it('excludes private homes, house numbers, and private driveways', () => {
@@ -90,7 +128,7 @@ describe('arrival radius respects GPS accuracy', () => {
 
 describe('story prompt shape and beat selection', () => {
   it('builds a drift prompt with trail, ambience, and residential rule', () => {
-    const seed = createQuestSeed('drift');
+    const seed = testSeed('drift');
     const prompt = buildStoryPrompt({
       mode: 'drift',
       seed,
@@ -122,7 +160,7 @@ describe('story prompt shape and beat selection', () => {
   });
 
   it('reaches ending beat on final quest arrival', () => {
-    const seed = createQuestSeed('quest');
+    const seed = testSeed('quest');
     seed.targetStops = 2;
     const beat = chooseNextBeat(
       'quest',
@@ -146,7 +184,7 @@ describe('story prompt shape and beat selection', () => {
   });
 
   it('builds an opening quest prompt introducing the character and mission', () => {
-    const seed = createQuestSeed('quest');
+    const seed = testSeed('quest');
     const prompt = buildOpeningPrompt({
       seed,
       startPlace: 'Market Square',
@@ -170,7 +208,7 @@ describe('story prompt shape and beat selection', () => {
   });
 
   it('does not count the opening page toward targetStops in chooseNextBeat', () => {
-    const seed = createQuestSeed('quest');
+    const seed = testSeed('quest');
     seed.targetStops = 2;
     const beat = chooseNextBeat(
       'quest',
@@ -194,7 +232,7 @@ describe('story prompt shape and beat selection', () => {
   });
 
   it('builds a closing prompt when ending a drift walk', () => {
-    const seed = createQuestSeed('drift');
+    const seed = testSeed('drift');
     const prompt = buildStoryPrompt({
       mode: 'drift',
       seed,
@@ -235,6 +273,132 @@ describe('story generation fails cleanly without canned fallback', () => {
       code: 'STORY_MODEL_UNAVAILABLE',
       status: 503,
     } satisfies Partial<StoryGenerationError>);
+  });
+});
+
+describe('story premise generation and variety', () => {
+  it('parses a clean JSON premise and derives namedElements', () => {
+    const seed = parseQuestSeed(
+      '{"title":"Ash Ink","patron":"Ilse, a courier","keyObject":"a tin compass that points to stone","premise":"A ferry tally went missing."}',
+      'quest',
+      'abc'
+    );
+    expect(seed).toMatchObject({
+      id: 'abc',
+      title: 'Ash Ink',
+      patronOrVoice: 'Ilse, a courier',
+      targetStops: 3,
+    });
+    expect(seed?.namedElements).toEqual(['Ilse', 'a tin compass']);
+  });
+
+  it('accepts JSON wrapped in extra text and rejects unusable output', () => {
+    const wrapped = parseQuestSeed(
+      'Here you go: {"title":"Brass Thread","patron":"Oren, a clerk","keyObject":"a brass key","premise":"A door opened on its own."} Enjoy!',
+      'drift',
+      'x'
+    );
+    expect(wrapped?.targetStops).toBe(0);
+
+    expect(parseQuestSeed('no json here at all', 'drift', 'x')).toBeNull();
+    expect(parseQuestSeed('{"title":"Only a title"}', 'drift', 'x')).toBeNull();
+    expect(
+      parseQuestSeed(
+        `{"title":"${'x'.repeat(200)}","patron":"A, b","keyObject":"a key","premise":"A premise."}`,
+        'drift',
+        'x'
+      )
+    ).toBeNull();
+  });
+
+  it('asks for JSON and lists recently used values in the seed prompt', () => {
+    const prompt = buildSeedPrompt({
+      title: ['The Lantern Ledger'],
+      patronOrVoice: ['Maren, an archivist'],
+      keyObject: [],
+      premise: ['A courier vanished.'],
+    });
+    expect(prompt).toContain('JSON object');
+    expect(prompt).toContain('- The Lantern Ledger');
+    expect(prompt).toContain('- Maren, an archivist');
+    expect(prompt).toContain('- A courier vanished.');
+    expect(prompt).toContain('Recently used key objects:\n- none yet');
+  });
+
+  it('draws without repeats until the pool is used up, then starts over', () => {
+    const storage = memoryStorage();
+    const options = ['a', 'b', 'c'];
+    const drawn = [0, 1, 2].map(() => pickUnused(storage, 'pool', options));
+    expect([...drawn].sort()).toEqual(['a', 'b', 'c']);
+
+    const next = pickUnused(storage, 'pool', options);
+    expect(options).toContain(next);
+    expect(loadVariety(storage).drawn.pool).toEqual([next]);
+  });
+
+  it('keeps separate no-repeat state per pool', () => {
+    const storage = memoryStorage();
+    expect(pickUnused(storage, 'park', ['only'])).toBe('only');
+    expect(pickUnused(storage, 'park', ['only'])).toBe('only');
+    expect(pickUnused(storage, 'bridge', ['x', 'y'])).toMatch(/^[xy]$/);
+  });
+
+  it('remembers recent seeds without duplicates and caps the list', () => {
+    const storage = memoryStorage();
+    for (let i = 0; i < 20; i++) {
+      rememberSeed(storage, {
+        title: `Title ${i}`,
+        patronOrVoice: `Patron ${i}`,
+        keyObject: `object ${i}`,
+        premise: `premise ${i}`,
+      });
+    }
+    rememberSeed(storage, {
+      title: 'Title 19',
+      patronOrVoice: 'Patron 19',
+      keyObject: 'object 19',
+      premise: 'premise 19',
+    });
+    const { seeds } = loadVariety(storage);
+    expect(seeds.title).toHaveLength(12);
+    expect(seeds.title.at(-1)).toBe('Title 19');
+    expect(seeds.title.filter((t) => t === 'Title 19')).toHaveLength(1);
+  });
+
+  it('survives corrupt saved variety state', () => {
+    const storage = memoryStorage();
+    storage.setItem('vellum-drift:variety:v1', '{not json');
+    expect(loadVariety(storage).seeds.title).toEqual([]);
+  });
+
+  it('uses the injected reason picker for destination reasons', () => {
+    const calls: Array<{ key: string; count: number }> = [];
+    const destination = createDestinationFromAnchor(
+      {
+        id: 'node/9',
+        name: 'Stone Footbridge',
+        kind: 'bridge',
+        lat: 52.37,
+        lng: 4.895,
+        ambience: 'bridge',
+        isDestinationCandidate: true,
+        isResidential: false,
+      },
+      (key, options) => {
+        calls.push({ key, count: options.length });
+        return options[0];
+      }
+    );
+    expect(calls).toEqual([{ key: 'bridge', count: 3 }]);
+    expect(destination.fictionalReason).toBe(
+      'Toll-wards always cling to crossings; something was tucked beneath the rail.'
+    );
+  });
+
+  it('fails cleanly without a canned premise when no model is configured', async () => {
+    await expect(
+      generateSeedText({ prompt: 'Invent a premise for a low-fantasy walk story.' }, {})
+    ).rejects.toMatchObject({ code: 'STORY_MODEL_UNAVAILABLE', status: 503 });
   });
 });
 

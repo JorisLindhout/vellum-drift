@@ -23,15 +23,23 @@ import { devSim, isDevSimActive } from './devSim.svelte';
 import {
   ClientApiError,
   fetchPlaces,
+  fetchQuestSeedText,
   fetchStoryScene,
 } from './apiClient';
 import {
   buildOpeningPrompt,
+  buildSeedPrompt,
   buildStoryPrompt,
   chooseNextBeat,
   createDestinationFromAnchor,
-  createQuestSeed,
+  parseQuestSeed,
 } from './storyPrompt';
+import {
+  browserStorage,
+  loadVariety,
+  pickUnused,
+  rememberSeed,
+} from './variety';
 import { WakeLockController, type WakeLockStatus } from './wakelock';
 
 export type AppScreen =
@@ -84,6 +92,39 @@ function mergeAmbience(
 ): AmbienceLabel[] {
   if (existing[existing.length - 1] === incoming) return existing;
   return [...existing, incoming].slice(-limit);
+}
+
+const SEED_ATTEMPTS = 2;
+
+function makeId(): string {
+  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+// Asks the model for a new story premise, steering away from recently used names and objects.
+// Throws rather than falling back to a canned premise, matching the rule for story pages.
+async function requestQuestSeed(mode: WalkMode): Promise<QuestSeed> {
+  const storage = browserStorage();
+  const prompt = buildSeedPrompt(loadVariety(storage).seeds);
+
+  for (let attempt = 0; attempt < SEED_ATTEMPTS; attempt++) {
+    const response = await fetchQuestSeedText({ prompt });
+    const seed = parseQuestSeed(response.text, mode, makeId());
+    if (seed) {
+      rememberSeed(storage, seed);
+      return seed;
+    }
+  }
+
+  throw new ClientApiError(
+    'SEED_UNREADABLE',
+    'The story premise came back unreadable. Try starting the walk again.',
+    502
+  );
+}
+
+// Destination reasons draw from a no-repeat pool, so the same reason does not come back soon.
+function pickDestinationReason(poolKey: string, options: string[]): string {
+  return pickUnused(browserStorage(), `reason:${poolKey}`, options);
 }
 
 export class WalkStore {
@@ -417,7 +458,8 @@ export class WalkStore {
 
     try {
       const fix = await getFreshLocationFix();
-      const seed = createQuestSeed(mode);
+      this.busyMessage = 'Inventing this walk’s story thread…';
+      const seed = await requestQuestSeed(mode);
       let destination: QuestDestination | null = null;
       let nearbyContext: PublicAnchor[] = [];
       let initialStops: StopRecord[] = [];
@@ -436,7 +478,7 @@ export class WalkStore {
           places.destinationCandidates[
             Math.floor(Math.random() * Math.min(5, places.destinationCandidates.length))
           ];
-        destination = createDestinationFromAnchor(chosen);
+        destination = createDestinationFromAnchor(chosen, pickDestinationReason);
 
         this.busyMessage = 'Unsealing the opening page…';
         const openingPrompt = buildOpeningPrompt({
@@ -581,7 +623,7 @@ export class WalkStore {
             nextCandidates[
               Math.floor(Math.random() * Math.min(4, nextCandidates.length))
             ];
-          nextDestination = createDestinationFromAnchor(picked);
+          nextDestination = createDestinationFromAnchor(picked, pickDestinationReason);
         }
       }
 

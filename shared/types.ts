@@ -84,6 +84,15 @@ export interface StoryResponse {
   model: string;
 }
 
+export interface SeedRequest {
+  prompt: string;
+}
+
+export interface SeedResponse {
+  text: string;
+  model: string;
+}
+
 export interface ApiErrorResponse {
   code: string;
   message: string;

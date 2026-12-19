@@ -1,4 +1,9 @@
-import type { StoryRequest, StoryResponse } from '../shared/types';
+import type {
+  SeedRequest,
+  SeedResponse,
+  StoryRequest,
+  StoryResponse,
+} from '../shared/types';
 
 export interface WorkersAiBinding {
   run(
@@ -30,6 +35,13 @@ const SYSTEM_PROMPT = [
   'Return only the scene prose with no title, no markdown headers, and no preamble.',
 ].join(' ');
 
+const SEED_SYSTEM_PROMPT = [
+  'You invent the premise for one low-fantasy story set along real public streets.',
+  'Reply with a single JSON object and nothing else: no markdown, no code fence, no commentary.',
+  'Invent fresh, specific names and details. Never use stock fantasy names such as Elara, Kael, Lyra, Thorne, Mira, Silas, or Aria.',
+  'Never use game or tabletop terminology, second-person ("you", "your"), or first-person ("I", "my").',
+].join(' ');
+
 export class StoryGenerationError extends Error {
   readonly code: string;
   readonly status: number;
@@ -57,15 +69,22 @@ function extractText(result: unknown): string {
   return '';
 }
 
-export async function generateStoryScene(
-  req: StoryRequest,
+interface ModelCall {
+  system: string;
+  user: string;
+  maxTokens: number;
+  temperature: number;
+  emptyMessage: string;
+}
+
+async function runModel(
+  call: ModelCall,
   env: StoryEnv
-): Promise<StoryResponse> {
+): Promise<{ text: string; model: string }> {
   const model = env.WORKERS_AI_MODEL?.trim() || DEFAULT_MODEL;
-  const maxTokens = Math.max(220, Math.min(700, req.maxTokens ?? 480));
   const messages = [
-    { role: 'system' as const, content: SYSTEM_PROMPT },
-    { role: 'user' as const, content: req.prompt },
+    { role: 'system' as const, content: call.system },
+    { role: 'user' as const, content: call.user },
   ];
 
   // 1. Prefer Cloudflare Workers AI binding when running on Cloudflare Workers
@@ -73,24 +92,24 @@ export async function generateStoryScene(
     try {
       const output = await env.AI.run(model, {
         messages,
-        max_tokens: maxTokens,
-        temperature: 0.85,
+        max_tokens: call.maxTokens,
+        temperature: call.temperature,
       });
-      const scene = extractText(output);
-      if (!scene) {
+      const text = extractText(output);
+      if (!text) {
         throw new StoryGenerationError(
           'STORY_EMPTY_RESPONSE',
-          'The story model returned an empty page. Try writing this stop again.',
+          call.emptyMessage,
           502
         );
       }
-      return { scene, model };
+      return { text, model };
     } catch (err) {
       if (err instanceof StoryGenerationError) throw err;
       console.error(`[story] Workers AI binding failed for ${model}:`, err);
       throw new StoryGenerationError(
         'STORY_MODEL_FAILED',
-        'The story model could not write this page right now. Try again in a moment.',
+        'The story model could not respond right now. Try again in a moment.',
         502
       );
     }
@@ -113,8 +132,8 @@ export async function generateStoryScene(
         },
         body: JSON.stringify({
           messages,
-          max_tokens: maxTokens,
-          temperature: 0.85,
+          max_tokens: call.maxTokens,
+          temperature: call.temperature,
         }),
         signal: controller.signal,
       });
@@ -122,27 +141,27 @@ export async function generateStoryScene(
       if (!response.ok) {
         throw new StoryGenerationError(
           'STORY_MODEL_FAILED',
-          'The story model could not write this page right now. Check your Cloudflare AI credentials and try again.',
+          'The story model could not respond right now. Check your Cloudflare AI credentials and try again.',
           502
         );
       }
 
       const payload = (await response.json()) as unknown;
-      const scene = extractText(payload);
-      if (!scene) {
+      const text = extractText(payload);
+      if (!text) {
         throw new StoryGenerationError(
           'STORY_EMPTY_RESPONSE',
-          'The story model returned an empty page. Try writing this stop again.',
+          call.emptyMessage,
           502
         );
       }
-      return { scene, model };
+      return { text, model };
     } catch (err) {
       if (err instanceof StoryGenerationError) throw err;
       console.error(`[story] Workers AI REST call failed for ${model}:`, err);
       throw new StoryGenerationError(
         'STORY_MODEL_FAILED',
-        'The story model could not be reached in time. Try writing this stop again.',
+        'The story model could not be reached in time. Try again in a moment.',
         504
       );
     } finally {
@@ -156,4 +175,40 @@ export async function generateStoryScene(
     'No story model is configured in this local environment. Add Cloudflare Workers AI credentials and try again.',
     503
   );
+}
+
+export async function generateStoryScene(
+  req: StoryRequest,
+  env: StoryEnv
+): Promise<StoryResponse> {
+  const maxTokens = Math.max(220, Math.min(700, req.maxTokens ?? 480));
+  const { text, model } = await runModel(
+    {
+      system: SYSTEM_PROMPT,
+      user: req.prompt,
+      maxTokens,
+      temperature: 0.85,
+      emptyMessage: 'The story model returned an empty page. Try writing this stop again.',
+    },
+    env
+  );
+  return { scene: text, model };
+}
+
+// Returns raw model text for a walk's story premise. The client parses and validates it.
+export async function generateSeedText(
+  req: SeedRequest,
+  env: StoryEnv
+): Promise<SeedResponse> {
+  const { text, model } = await runModel(
+    {
+      system: SEED_SYSTEM_PROMPT,
+      user: req.prompt,
+      maxTokens: 280,
+      temperature: 1.0,
+      emptyMessage: 'The story model returned an empty premise. Try starting the walk again.',
+    },
+    env
+  );
+  return { text, model };
 }

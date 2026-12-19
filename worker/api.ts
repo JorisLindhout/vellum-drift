@@ -1,7 +1,12 @@
-import type { ApiErrorResponse, StoryRequest } from '../shared/types';
+import type {
+  ApiErrorResponse,
+  SeedRequest,
+  StoryRequest,
+} from '../shared/types';
 import { lookupPlaces } from './places';
 import { lookupWalkingRoute } from './route';
 import {
+  generateSeedText,
   generateStoryScene,
   StoryGenerationError,
   type StoryEnv,
@@ -145,6 +150,41 @@ export async function handleApiRequest(
       return errorResponse(
         'STORY_MODEL_FAILED',
         'The story model could not write this page right now. Try again in a moment.',
+        502
+      );
+    }
+  }
+
+  if (path === '/api/seed' && request.method === 'POST') {
+    let body: SeedRequest;
+    try {
+      body = (await request.json()) as SeedRequest;
+    } catch {
+      return errorResponse(
+        'INVALID_SEED_REQUEST',
+        'The story premise request could not be read. Try starting the walk again.',
+        400
+      );
+    }
+
+    if (!body?.prompt || typeof body.prompt !== 'string' || body.prompt.trim().length < 20) {
+      return errorResponse(
+        'INVALID_SEED_REQUEST',
+        'The story premise request was incomplete. Try starting the walk again.',
+        400
+      );
+    }
+
+    try {
+      const result = await generateSeedText(body, env);
+      return jsonResponse(result, 200);
+    } catch (err) {
+      if (err instanceof StoryGenerationError) {
+        return errorResponse(err.code, err.message, err.status);
+      }
+      return errorResponse(
+        'STORY_MODEL_FAILED',
+        'The story model could not respond right now. Try again in a moment.',
         502
       );
     }

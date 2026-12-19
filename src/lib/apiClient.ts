@@ -2,6 +2,8 @@ import type {
   ApiErrorResponse,
   PlacesResponse,
   RouteResponse,
+  SeedRequest,
+  SeedResponse,
   StoryRequest,
   StoryResponse,
 } from '../../shared/types';
@@ -102,6 +104,33 @@ export async function fetchWalkingRoute(
       unavailable: true,
       attribution: '© OpenStreetMap contributors',
     };
+  }
+}
+
+export async function fetchQuestSeedText(
+  payload: SeedRequest
+): Promise<SeedResponse> {
+  assertOnline();
+  try {
+    const response = await fetch('/api/seed', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!response.ok) {
+      throw await parseError(
+        response,
+        'The story premise could not be written right now. Try starting the walk again.'
+      );
+    }
+    return (await response.json()) as SeedResponse;
+  } catch (err) {
+    if (err instanceof ClientApiError) throw err;
+    throw new ClientApiError(
+      'NETWORK_ERROR',
+      'The connection dropped while preparing this walk. Reconnect and try again.',
+      0
+    );
   }
 }
 

@@ -9,93 +9,137 @@ import type {
   TrailSummary,
   WalkMode,
 } from '../../shared/types';
-
-const QUEST_TITLES = [
-  'The Lantern Ledger',
-  'Ash-Ink and Hollow Bells',
-  'The Salt-Weigher’s Debt',
-  'Three Seals of the Ward',
-  'The Borrowed Compass',
-  'Chalk Marks on the Old Wall',
-  'The Ferryman’s Missing Tally',
-  'A Ribbon of Brass Thread',
-];
-
-const PATRONS = [
-  'Maren of the Ink-Yard, an archivist with soot on her cuffs',
-  'Bramwell the Bell-Mender, who speaks in quiet halves',
-  'Sera Vance, a courier who never sets her satchel down',
-  'Old Torin, keeper of the ward-stones',
-  'Ilya of the Copper Scales, a broker of lost errands',
-  'Kestrel, a map-scribe who sketches margins in red chalk',
-];
-
-const KEY_OBJECTS = [
-  'a wax-sealed brass tube that hums faintly when held still',
-  'a folded vellum strip marked with three faded compass roses',
-  'an iron ward-token warm to the touch',
-  'a tin compass whose needle points toward stone rather than north',
-  'a silvered tally stick notched with seven shallow cuts',
-  'a small slate tablet carrying an unfinished riddle',
-];
-
-const PREMISES = [
-  'An old boundary-ward has slipped out of tune, and its markers are surfacing at public crossings.',
-  'A courier vanished before dusk, leaving breadcrumbs of chalk and brass along the open streets.',
-  'Two guild factors struck a truce that now hangs on a token left in plain sight of passersby.',
-  'An unmapped pocket of the old city is bleeding into the rain-slick corners of this ward.',
-  'Someone has been trading true memories for iron coins at public benches and footbridges.',
-];
+import type { SeedHistory } from './variety';
 
 const DESTINATION_REASONS: Record<string, string[]> = {
   park: [
     'A boundary-stone under the trees is said to answer the carried token.',
-    'The courier promised to leave a chalk sigil near the park’s open paths.',
+    'The courier promised to leave a sign near the park’s open paths.',
+    'Someone left a folded note under a bench by the water, and the ink is still wet.',
+    'The oldest tree at the park’s edge has a mark cut at knee height, fresh this week.',
   ],
   bridge: [
     'Toll-wards always cling to crossings; something was tucked beneath the rail.',
-    'Old Torin’s note names the crossing as the cleanest place to test the seal.',
+    'A reading taken here last month came out wrong in a way that matters.',
+    'Two lamplighters agreed to meet at the middle of this span and never did.',
   ],
   square: [
     'Word travels fastest across open flagstones, and a messenger was seen waiting there.',
-    'The brass tube pulls toward open stone where three footpaths meet.',
+    'The paving here is marked with a ring of worn stones, all facing the same way.',
+    'A crowd gathers at noon, and someone in it has been asking about a lost errand.',
   ],
   transit_stop: [
     'Wayfarers drop more than tickets at a public stop; a mark was left there.',
     'A lantern-runner set a dead-drop beside the shelter before moving on.',
+    'The timetable board has a page of handwriting that no one has been able to explain.',
   ],
   default: [
     'The ledger points to this public ground as the next anchor of the ward.',
     'A rumor in the margin marks this public corner as the place to listen next.',
+    'The street sweeper has been stopping here every evening, and never says why.',
+    'A chalk arrow on the kerb points here, redrawn each morning.',
   ],
 };
+
+// Picks one reason from a named pool. The app passes a no-repeat picker; the default is random.
+export type ReasonPicker = (poolKey: string, options: string[]) => string;
 
 function pickRandom<T>(items: T[]): T {
   return items[Math.floor(Math.random() * items.length)];
 }
 
-export function createQuestSeed(mode: WalkMode): QuestSeed {
-  const title = pickRandom(QUEST_TITLES);
-  const patronOrVoice = pickRandom(PATRONS);
-  const keyObject = pickRandom(KEY_OBJECTS);
-  const premise = pickRandom(PREMISES);
+const SEED_FIELD_LIMITS = {
+  title: 100,
+  patronOrVoice: 160,
+  keyObject: 200,
+  premise: 400,
+} as const;
+
+function listForPrompt(items: string[]): string {
+  return items.length > 0 ? items.map((item) => `- ${item}`).join('\n') : '- none yet';
+}
+
+export function buildSeedPrompt(history: SeedHistory): string {
+  return [
+    'Invent the premise for one new low-fantasy story that a reader follows along real public streets.',
+    '',
+    'Return one JSON object with exactly these string fields:',
+    '- "title": a short, evocative title of 2 to 6 words.',
+    '- "patron": an invented named character, a comma, and a short role, for example "Name, a short role".',
+    '- "keyObject": one object the protagonist carries, as a noun phrase starting with "a" or "an", with one concrete physical detail.',
+    '- "premise": one sentence describing the mystery or errand that sends the protagonist out.',
+    '',
+    'Rules:',
+    '- Do not reuse any title, name, object, or premise listed below.',
+    '- Avoid stock fantasy names such as Elara, Kael, Lyra, Thorne, Mira, Silas, or Aria.',
+    '- Stay grounded in low fantasy: no kingdoms, dragons, prophecies, or chosen ones.',
+    '- Output only the JSON object.',
+    '',
+    'Recently used titles:',
+    listForPrompt(history.title),
+    '',
+    'Recently used patrons:',
+    listForPrompt(history.patronOrVoice),
+    '',
+    'Recently used key objects:',
+    listForPrompt(history.keyObject),
+    '',
+    'Recently used premises:',
+    listForPrompt(history.premise),
+  ].join('\n');
+}
+
+function cleanSeedField(value: unknown, maxLength: number): string | null {
+  if (typeof value !== 'string') return null;
+  const cleaned = value.replace(/\s+/g, ' ').trim();
+  if (!cleaned || cleaned.length > maxLength) return null;
+  return cleaned;
+}
+
+// Model output may wrap the JSON in extra text, so take the outermost object.
+function extractJsonObject(text: string): string | null {
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start === -1 || end <= start) return null;
+  return text.slice(start, end + 1);
+}
+
+// Returns null when the model output is not a usable seed; the caller may retry.
+export function parseQuestSeed(text: string, mode: WalkMode, id: string): QuestSeed | null {
+  const json = extractJsonObject(text);
+  if (!json) return null;
+
+  let data: unknown;
+  try {
+    data = JSON.parse(json);
+  } catch {
+    return null;
+  }
+  if (!data || typeof data !== 'object') return null;
+  const fields = data as Record<string, unknown>;
+
+  const title = cleanSeedField(fields.title, SEED_FIELD_LIMITS.title);
+  const patronOrVoice = cleanSeedField(fields.patron, SEED_FIELD_LIMITS.patronOrVoice);
+  const keyObject = cleanSeedField(fields.keyObject, SEED_FIELD_LIMITS.keyObject);
+  const premise = cleanSeedField(fields.premise, SEED_FIELD_LIMITS.premise);
+  if (!title || !patronOrVoice || !keyObject || !premise) return null;
 
   return {
-    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    id,
     title,
     premise,
     patronOrVoice,
     keyObject,
-    namedElements: [patronOrVoice.split(',')[0], keyObject.split(' that ')[0]],
+    namedElements: [patronOrVoice.split(',')[0].trim(), keyObject.split(' that ')[0].trim()],
     targetStops: mode === 'quest' ? 3 : 0,
   };
 }
 
 export function createDestinationFromAnchor(
-  anchor: PublicAnchor
+  anchor: PublicAnchor,
+  pickReason: ReasonPicker = (_poolKey, options) => pickRandom(options)
 ): QuestDestination {
-  const reasons =
-    DESTINATION_REASONS[anchor.kind] ?? DESTINATION_REASONS.default;
+  const poolKey = DESTINATION_REASONS[anchor.kind] ? anchor.kind : 'default';
   return {
     id: anchor.id,
     name: anchor.name,
@@ -103,7 +147,7 @@ export function createDestinationFromAnchor(
     ambience: anchor.ambience,
     lat: anchor.lat,
     lng: anchor.lng,
-    fictionalReason: pickRandom(reasons),
+    fictionalReason: pickReason(poolKey, DESTINATION_REASONS[poolKey]),
   };
 }
 
