@@ -18,7 +18,7 @@ export interface StoryEnv {
   WORKERS_AI_MODEL?: string;
 }
 
-const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-instruct';
+const DEFAULT_MODEL = '@cf/meta/llama-3.1-8b-fast-v2';
 
 const SYSTEM_PROMPT = [
   'You write one tabletop fantasy scene in clear, evocative English prose for a person standing on a real public street.',
@@ -85,6 +85,7 @@ export async function generateStoryScene(
       return { scene, model };
     } catch (err) {
       if (err instanceof StoryGenerationError) throw err;
+      console.error(`[story] Workers AI binding failed for ${model}:`, err);
       throw new StoryGenerationError(
         'STORY_MODEL_FAILED',
         'The story model could not write this page right now. Try again in a moment.',
@@ -136,6 +137,7 @@ export async function generateStoryScene(
       return { scene, model };
     } catch (err) {
       if (err instanceof StoryGenerationError) throw err;
+      console.error(`[story] Workers AI REST call failed for ${model}:`, err);
       throw new StoryGenerationError(
         'STORY_MODEL_FAILED',
         'The story model could not be reached in time. Try writing this stop again.',

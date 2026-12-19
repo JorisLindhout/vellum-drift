@@ -13,7 +13,7 @@
     "binding": "AI"
   },
   "vars": {
-    "WORKERS_AI_MODEL": "@cf/meta/llama-3.1-8b-instruct",
+    "WORKERS_AI_MODEL": "@cf/meta/llama-3.1-8b-fast-v2",
     "ROUTING_API_URL": "https://routing.openstreetmap.de/routed-foot/route/v1/foot"
   },
   "observability": {
