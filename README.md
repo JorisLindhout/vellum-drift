@@ -1,8 +1,16 @@
 # Vellum Drift
 
-Vellum Drift is an installable progressive web app (PWA) for walking fantasy stories, live at [vellum-drift.joris.wtf](https://vellum-drift.joris.wtf). As you walk real public streets with your phone, the page stays sealed behind slowly morphing color; when you stop and press **Stop here**, a new low-fantasy scene opens for that public place.
+Vellum Drift is an installable progressive web app (PWA) for walking fantasy stories, live at [vellum-drift.joris.wtf](https://vellum-drift.joris.wtf). As you walk real public streets with your phone, the page stays sealed behind slowly morphing color; when you stop and press **Stop here**, a new low-fantasy scene opens for that public place, and ending a walk produces an interactive psychogeographic drift plate of the stops you visited.
 
 All stories are fiction and never claim facts about real people or send walkers to private homes.
+
+## Design system
+
+The UI is built around shared tokens (`src/styles/tokens.css`, `src/styles/base.css`) and reusable Svelte 5 components in `src/lib/components/`:
+
+- **Palette & atmosphere (`Atmosphere.svelte`)**: Nocturnal slate base (`#11151C`, `#212D40`, `#364156`) with a shared full-viewport morphing gradient (warm amber, sea-glass teal, dusk coral, twilight periwinkle) behind a dark scrim calibrated for WCAG AA contrast.
+- **Typography**: **Plus Jakarta Sans** for UI controls and metadata, paired with **Literata** (variable optical size) for story prose and headings.
+- **Components**: `Screen.svelte` (layout shell), `Surface.svelte` (frosted-glass container), `Button.svelte` (single button component with `primary`, `secondary`, `ghost`, `danger`, and `icon` variants), `StatusPill.svelte`, `Banner.svelte`, and `StoryPage.svelte`.
 
 ## Installing on a phone
 
