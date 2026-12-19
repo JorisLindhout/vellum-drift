@@ -1,0 +1,624 @@
+import type {
+  AmbienceLabel,
+  Coordinates,
+  PlacesResponse,
+  PublicAnchor,
+  QuestDestination,
+  QuestSeed,
+  StopRecord,
+  TrailSummary,
+  WalkMode,
+} from '../../shared/types';
+import {
+  checkCapabilities,
+  type CapabilityIssue,
+} from './capabilities';
+import {
+  GeoFixError,
+  getFreshLocationFix,
+  haversineMeters,
+  isAtDestination,
+} from './geo';
+import {
+  ClientApiError,
+  fetchPlaces,
+  fetchStoryScene,
+} from './apiClient';
+import {
+  buildStoryPrompt,
+  chooseNextBeat,
+  createDestinationFromAnchor,
+  createQuestSeed,
+} from './storyPrompt';
+import { WakeLockController, type WakeLockStatus } from './wakelock';
+
+export type AppScreen =
+  | 'checking'
+  | 'capability'
+  | 'start'
+  | 'walking'
+  | 'directions'
+  | 'story'
+  | 'record';
+
+interface PersistedWalkState {
+  screen: Exclude<AppScreen, 'checking' | 'capability'>;
+  mode: WalkMode | null;
+  seed: QuestSeed | null;
+  destination: QuestDestination | null;
+  stops: StopRecord[];
+  currentStopIndex: number | null;
+  trail: TrailSummary;
+  lastKnownPosition: Coordinates | null;
+  nearbyContext: PublicAnchor[];
+  questEnded: boolean;
+}
+
+const STORAGE_KEY = 'vellum-drift:walk-state:v1';
+
+function createEmptyTrail(): TrailSummary {
+  return {
+    stretches: [],
+    ambienceNotes: [],
+    passedFeatures: [],
+    hasUnrecordedGap: false,
+    sampleCount: 0,
+  };
+}
+
+function mergeUnique(existing: string[], incoming: string[], limit: number): string[] {
+  const set = new Set(existing);
+  for (const item of incoming) {
+    if (item && !set.has(item)) set.add(item);
+  }
+  return Array.from(set).slice(-limit);
+}
+
+function mergeAmbience(
+  existing: AmbienceLabel[],
+  incoming: AmbienceLabel,
+  limit: number
+): AmbienceLabel[] {
+  if (existing[existing.length - 1] === incoming) return existing;
+  return [...existing, incoming].slice(-limit);
+}
+
+export class WalkStore {
+  screen = $state<AppScreen>('checking');
+  capabilityIssue = $state<CapabilityIssue | null>(null);
+  mode = $state<WalkMode | null>(null);
+  seed = $state<QuestSeed | null>(null);
+  destination = $state<QuestDestination | null>(null);
+  stops = $state<StopRecord[]>([]);
+  currentStopIndex = $state<number | null>(null);
+  trail = $state<TrailSummary>(createEmptyTrail());
+  lastKnownPosition = $state<Coordinates | null>(null);
+  nearbyContext = $state<PublicAnchor[]>([]);
+  questEnded = $state(false);
+
+  busy = $state(false);
+  busyMessage = $state('');
+  errorMessage = $state<string | null>(null);
+  noticeMessage = $state<string | null>(null);
+  wakeLockStatus = $state<WakeLockStatus>('idle');
+  isOffline = $state(
+    typeof navigator !== 'undefined' ? navigator.onLine === false : false
+  );
+
+  private watchId: number | null = null;
+  private lastTrailEnrichPos: Coordinates | null = null;
+  private wakeLock = new WakeLockController((status) => {
+    this.wakeLockStatus = status;
+    if (status === 'refused') {
+      this.noticeMessage =
+        'Your phone refused to keep the screen awake. Tap the screen occasionally while walking so location stays active.';
+    }
+  });
+  private listenersAttached = false;
+
+  currentStop = $derived(
+    this.currentStopIndex !== null ? (this.stops[this.currentStopIndex] ?? null) : null
+  );
+
+  async init(): Promise<void> {
+    this.attachBrowserListeners();
+    const report = await checkCapabilities();
+    if (!report.supported && report.issue) {
+      this.capabilityIssue = report.issue;
+      this.screen = 'capability';
+      return;
+    }
+
+    this.capabilityIssue = null;
+    this.restoreFromStorage();
+
+    if (this.screen === 'checking' || this.screen === 'capability') {
+      this.screen = 'start';
+    } else if (this.screen === 'walking' || this.screen === 'directions') {
+      // Resuming after a page refresh during an active walk
+      this.trail = { ...this.trail, hasUnrecordedGap: true };
+      this.noticeMessage =
+        'Your walk was restored after reloading. Taking a fresh location fix now.';
+      this.startWatchingLocation();
+      void this.wakeLock.request();
+      this.persist();
+    }
+  }
+
+  async recheckCapabilities(): Promise<void> {
+    this.screen = 'checking';
+    this.errorMessage = null;
+    await this.init();
+  }
+
+  private attachBrowserListeners(): void {
+    if (this.listenersAttached || typeof window === 'undefined') return;
+    this.listenersAttached = true;
+
+    window.addEventListener('online', () => {
+      this.isOffline = false;
+    });
+    window.addEventListener('offline', () => {
+      this.isOffline = true;
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      const activeWalk =
+        this.screen === 'walking' || this.screen === 'directions';
+      if (!activeWalk) return;
+
+      if (document.visibilityState === 'hidden') {
+        this.stopWatchingLocation();
+        this.trail = { ...this.trail, hasUnrecordedGap: true };
+        this.persist();
+      } else {
+        this.noticeMessage =
+          'Location paused while the page was hidden. Taking a fresh fix to continue.';
+        this.startWatchingLocation();
+        void this.wakeLock.request();
+        void this.refreshPositionQuietly();
+      }
+    });
+  }
+
+  private persist(): void {
+    if (typeof window === 'undefined') return;
+    if (this.screen === 'checking' || this.screen === 'capability') return;
+
+    const keepLocation =
+      this.screen === 'walking' ||
+      this.screen === 'directions' ||
+      this.screen === 'story';
+
+    const state: PersistedWalkState = {
+      screen: this.screen,
+      mode: this.mode,
+      seed: this.seed,
+      destination: keepLocation ? this.destination : null,
+      stops: this.stops,
+      currentStopIndex: this.currentStopIndex,
+      trail: this.trail,
+      lastKnownPosition: keepLocation ? this.lastKnownPosition : null,
+      nearbyContext: keepLocation ? this.nearbyContext : [],
+      questEnded: this.questEnded,
+    };
+
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }
+
+  private restoreFromStorage(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      const raw = window.localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as PersistedWalkState;
+      if (!saved || !saved.screen) return;
+
+      this.screen = saved.screen;
+      this.mode = saved.mode ?? null;
+      this.seed = saved.seed ?? null;
+      this.destination = saved.destination ?? null;
+      this.stops = Array.isArray(saved.stops) ? saved.stops : [];
+      this.currentStopIndex =
+        typeof saved.currentStopIndex === 'number'
+          ? saved.currentStopIndex
+          : null;
+      this.trail = saved.trail ?? createEmptyTrail();
+      this.lastKnownPosition = saved.lastKnownPosition ?? null;
+      this.nearbyContext = Array.isArray(saved.nearbyContext)
+        ? saved.nearbyContext
+        : [];
+      this.questEnded = Boolean(saved.questEnded);
+    } catch {
+      // Ignore corrupt saved state
+    }
+  }
+
+  private clearStorage(): void {
+    if (typeof window === 'undefined') return;
+    try {
+      window.localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
+  }
+
+  private startWatchingLocation(): void {
+    if (
+      typeof navigator === 'undefined' ||
+      !('geolocation' in navigator) ||
+      this.watchId !== null
+    ) {
+      return;
+    }
+
+    this.watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const coords: Coordinates = {
+          lat: pos.coords.latitude,
+          lng: pos.coords.longitude,
+          accuracy: Math.round(pos.coords.accuracy),
+          timestamp: pos.timestamp,
+        };
+        this.lastKnownPosition = coords;
+        this.trail = {
+          ...this.trail,
+          sampleCount: this.trail.sampleCount + 1,
+        };
+        void this.maybeEnrichTrail(coords);
+        this.persist();
+      },
+      (err) => {
+        if (err.code === err.PERMISSION_DENIED) {
+          this.stopWatchingLocation();
+          this.capabilityIssue = 'permission_denied';
+          this.screen = 'capability';
+        } else if (err.code === err.POSITION_UNAVAILABLE) {
+          this.noticeMessage =
+            'GPS signal dipped briefly. Keep walking in the open and press Stop here when ready.';
+        }
+      },
+      {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 15000,
+      }
+    );
+  }
+
+  private stopWatchingLocation(): void {
+    if (
+      this.watchId !== null &&
+      typeof navigator !== 'undefined' &&
+      'geolocation' in navigator
+    ) {
+      navigator.geolocation.clearWatch(this.watchId);
+      this.watchId = null;
+    }
+  }
+
+  private async refreshPositionQuietly(): Promise<void> {
+    try {
+      const fix = await getFreshLocationFix({
+        timeoutMs: 10000,
+        maxAcceptableAccuracyMeters: 200,
+      });
+      this.lastKnownPosition = fix;
+      this.persist();
+    } catch {
+      // Handled when player presses Stop here
+    }
+  }
+
+  private async maybeEnrichTrail(coords: Coordinates): Promise<void> {
+    if (this.isOffline) return;
+    if ((coords.accuracy ?? 999) > 90) return;
+
+    if (
+      this.lastTrailEnrichPos &&
+      haversineMeters(
+        this.lastTrailEnrichPos.lat,
+        this.lastTrailEnrichPos.lng,
+        coords.lat,
+        coords.lng
+      ) < 95
+    ) {
+      return;
+    }
+
+    this.lastTrailEnrichPos = coords;
+    try {
+      const places = await fetchPlaces(coords.lat, coords.lng, 180);
+      this.trail = {
+        ...this.trail,
+        stretches: mergeUnique(this.trail.stretches, places.stretches, 5),
+        ambienceNotes: mergeAmbience(
+          this.trail.ambienceNotes,
+          places.stopAmbience,
+          4
+        ),
+        passedFeatures: mergeUnique(
+          this.trail.passedFeatures,
+          places.passedFeatures,
+          5
+        ),
+      };
+      this.nearbyContext = places.nearbyContext;
+      this.persist();
+    } catch {
+      // Silent during walking; Stop here will perform a fresh lookup with visible error handling
+    }
+  }
+
+  async startWalk(mode: WalkMode): Promise<void> {
+    this.errorMessage = null;
+    this.noticeMessage = null;
+    this.busy = true;
+    this.busyMessage =
+      mode === 'quest'
+        ? 'Finding your location and choosing a nearby public destination…'
+        : 'Finding your starting location…';
+
+    try {
+      const fix = await getFreshLocationFix();
+      const seed = createQuestSeed(mode);
+      let destination: QuestDestination | null = null;
+      let nearbyContext: PublicAnchor[] = [];
+
+      if (mode === 'quest') {
+        const places = await fetchPlaces(fix.lat, fix.lng, 650);
+        nearbyContext = places.nearbyContext;
+        if (places.destinationCandidates.length === 0) {
+          throw new ClientApiError(
+            'NO_PUBLIC_DESTINATION',
+            'No reachable public landmark was found nearby for a quest. Start a Drift walk instead or try again from another block.',
+            404
+          );
+        }
+        const chosen =
+          places.destinationCandidates[
+            Math.floor(Math.random() * Math.min(5, places.destinationCandidates.length))
+          ];
+        destination = createDestinationFromAnchor(chosen);
+      }
+
+      this.mode = mode;
+      this.seed = seed;
+      this.destination = destination;
+      this.stops = [];
+      this.currentStopIndex = null;
+      this.questEnded = false;
+      this.lastKnownPosition = fix;
+      this.lastTrailEnrichPos = fix;
+      this.nearbyContext = nearbyContext;
+      this.trail = createEmptyTrail();
+      this.screen = 'walking';
+
+      this.startWatchingLocation();
+      await this.wakeLock.request();
+      this.persist();
+    } catch (err) {
+      if (err instanceof GeoFixError) {
+        if (err.code === 'PERMISSION_DENIED') {
+          this.capabilityIssue = 'permission_denied';
+          this.screen = 'capability';
+          return;
+        }
+        if (err.code === 'POSITION_UNAVAILABLE') {
+          this.capabilityIssue = 'location_unavailable';
+          this.screen = 'capability';
+          return;
+        }
+        this.errorMessage = err.message;
+      } else if (err instanceof ClientApiError) {
+        this.errorMessage = err.message;
+      } else {
+        this.errorMessage =
+          'Could not start the walk right now. Check your location and connection, then try again.';
+      }
+    } finally {
+      this.busy = false;
+      this.busyMessage = '';
+    }
+  }
+
+  openDirections(): void {
+    this.errorMessage = null;
+    this.screen = 'directions';
+    this.persist();
+  }
+
+  closeDirections(): void {
+    this.errorMessage = null;
+    this.screen = 'walking';
+    this.persist();
+  }
+
+  async stopHere(): Promise<void> {
+    if (!this.mode || !this.seed) return;
+
+    this.errorMessage = null;
+    this.noticeMessage = null;
+    this.busy = true;
+    this.busyMessage = 'Taking a fresh location fix…';
+
+    try {
+      const fix = await getFreshLocationFix();
+      this.lastKnownPosition = fix;
+
+      this.busyMessage = 'Reading the public ground around you…';
+      const places: PlacesResponse = await fetchPlaces(fix.lat, fix.lng, 450);
+      this.nearbyContext = places.nearbyContext;
+
+      const combinedTrail: TrailSummary = {
+        ...this.trail,
+        stretches: mergeUnique(this.trail.stretches, places.stretches, 5),
+        ambienceNotes: mergeAmbience(
+          this.trail.ambienceNotes,
+          places.stopAmbience,
+          4
+        ),
+        passedFeatures: mergeUnique(
+          this.trail.passedFeatures,
+          places.passedFeatures,
+          5
+        ),
+      };
+
+      let outcome: 'arrived_at_destination' | 'off_route_drift' | 'drift' =
+        'drift';
+      if (this.mode === 'quest' && this.destination) {
+        const check = isAtDestination(fix, this.destination);
+        outcome = check.arrived ? 'arrived_at_destination' : 'off_route_drift';
+      }
+
+      const beat = chooseNextBeat(this.mode, this.stops, this.seed, outcome);
+
+      // Pick next destination if this was a quest arrival and the quest continues
+      let nextDestination: QuestDestination | null = this.destination;
+      if (
+        this.mode === 'quest' &&
+        outcome === 'arrived_at_destination' &&
+        beat !== 'ending'
+      ) {
+        const nextCandidates = places.destinationCandidates.filter(
+          (c) => c.id !== this.destination?.id
+        );
+        if (nextCandidates.length > 0) {
+          const picked =
+            nextCandidates[
+              Math.floor(Math.random() * Math.min(4, nextCandidates.length))
+            ];
+          nextDestination = createDestinationFromAnchor(picked);
+        }
+      }
+
+      const prompt = buildStoryPrompt({
+        mode: this.mode,
+        seed: this.seed,
+        stops: this.stops,
+        trail: combinedTrail,
+        stopPlace: places.stopPlace,
+        stopAmbience: places.stopAmbience,
+        isResidential: places.isResidential,
+        beat,
+        outcome,
+        destination: this.destination,
+        nextDestinationHint:
+          beat !== 'ending' && nextDestination ? nextDestination.name : null,
+      });
+
+      this.busyMessage = 'Unsealing the next page…';
+      const story = await fetchStoryScene({
+        prompt,
+        beat,
+        mode: this.mode,
+        maxTokens: beat === 'ending' ? 620 : 480,
+      });
+
+      const record: StopRecord = {
+        id: `${Date.now().toString(36)}-${this.stops.length + 1}`,
+        index: this.stops.length + 1,
+        timestamp: Date.now(),
+        place: places.stopPlace,
+        ambience: places.stopAmbience,
+        beat,
+        outcome,
+        scene: story.scene,
+        wasPartialTrail: combinedTrail.hasUnrecordedGap,
+      };
+
+      this.stops = [...this.stops, record];
+      this.currentStopIndex = this.stops.length - 1;
+      this.questEnded = beat === 'ending';
+      this.destination = this.questEnded ? null : nextDestination;
+      // Reset trail for the next stretch after this stop
+      this.trail = createEmptyTrail();
+      this.lastTrailEnrichPos = fix;
+      this.screen = 'story';
+
+      if (this.questEnded) {
+        this.stopWatchingLocation();
+        await this.wakeLock.release();
+      }
+      this.persist();
+    } catch (err) {
+      if (err instanceof GeoFixError) {
+        if (err.code === 'PERMISSION_DENIED') {
+          this.stopWatchingLocation();
+          await this.wakeLock.release();
+          this.capabilityIssue = 'permission_denied';
+          this.screen = 'capability';
+          return;
+        }
+        this.errorMessage = err.message;
+      } else if (err instanceof ClientApiError) {
+        this.errorMessage = err.message;
+      } else {
+        this.errorMessage =
+          'This page could not be opened right now. Stay where you are and try Stop here again.';
+      }
+    } finally {
+      this.busy = false;
+      this.busyMessage = '';
+    }
+  }
+
+  returnToWalking(): void {
+    if (this.questEnded) {
+      this.endWalk();
+      return;
+    }
+    this.errorMessage = null;
+    this.screen = 'walking';
+    this.startWatchingLocation();
+    void this.wakeLock.request();
+    this.persist();
+  }
+
+  async endWalk(): Promise<void> {
+    this.stopWatchingLocation();
+    await this.wakeLock.release();
+    // Clear live location coordinates once the walk ends
+    this.lastKnownPosition = null;
+    this.destination = null;
+    this.nearbyContext = [];
+    this.trail = createEmptyTrail();
+    this.errorMessage = null;
+    this.noticeMessage = null;
+    this.screen = 'record';
+    this.persist();
+  }
+
+  startNewWalk(): void {
+    this.stopWatchingLocation();
+    void this.wakeLock.release();
+    this.mode = null;
+    this.seed = null;
+    this.destination = null;
+    this.stops = [];
+    this.currentStopIndex = null;
+    this.trail = createEmptyTrail();
+    this.lastKnownPosition = null;
+    this.nearbyContext = [];
+    this.questEnded = false;
+    this.errorMessage = null;
+    this.noticeMessage = null;
+    this.screen = 'start';
+    this.clearStorage();
+  }
+
+  dismissError(): void {
+    this.errorMessage = null;
+  }
+
+  dismissNotice(): void {
+    this.noticeMessage = null;
+  }
+}
+
+export const walkStore = new WalkStore();

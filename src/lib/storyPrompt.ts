@@ -1,0 +1,285 @@
+import type {
+  AmbienceLabel,
+  BeatType,
+  PublicAnchor,
+  QuestDestination,
+  QuestSeed,
+  StopOutcome,
+  StopRecord,
+  TrailSummary,
+  WalkMode,
+} from '../../shared/types';
+
+const QUEST_TITLES = [
+  'The Lantern Ledger',
+  'Ash-Ink and Hollow Bells',
+  'The Salt-Weigher’s Debt',
+  'Three Seals of the Ward',
+  'The Borrowed Compass',
+  'Chalk Marks on the Old Wall',
+  'The Ferryman’s Missing Tally',
+  'A Ribbon of Brass Thread',
+];
+
+const PATRONS = [
+  'Maren of the Ink-Yard, an archivist with soot on her cuffs',
+  'Bramwell the Bell-Mender, who speaks in quiet halves',
+  'Sera Vance, a courier who never sets her satchel down',
+  'Old Torin, keeper of the ward-stones',
+  'Ilya of the Copper Scales, a broker of lost errands',
+  'Kestrel, a map-scribe who sketches margins in red chalk',
+];
+
+const KEY_OBJECTS = [
+  'a wax-sealed brass tube that hums faintly when held still',
+  'a folded vellum strip marked with three faded compass roses',
+  'an iron ward-token warmed by your palm',
+  'a tin compass whose needle points toward stone rather than north',
+  'a silvered tally stick notched with seven shallow cuts',
+  'a small slate tablet carrying an unfinished riddle',
+];
+
+const PREMISES = [
+  'An old boundary-ward has slipped out of tune, and its markers are surfacing at public crossings.',
+  'A courier vanished before dusk, leaving breadcrumbs of chalk and brass along the open streets.',
+  'Two guild factors struck a truce that now hangs on a token left in plain sight of passersby.',
+  'An unmapped pocket of the old city is bleeding into the rain-slick corners of this ward.',
+  'Someone has been trading true memories for iron coins at public benches and footbridges.',
+];
+
+const DESTINATION_REASONS: Record<string, string[]> = {
+  park: [
+    'A boundary-stone under the trees is said to answer the token you carry.',
+    'The courier promised to leave a chalk sigil near the park’s open paths.',
+  ],
+  bridge: [
+    'Toll-wards always cling to crossings; something was tucked beneath the rail.',
+    'Old Torin’s note names the crossing as the cleanest place to test the seal.',
+  ],
+  square: [
+    'Word travels fastest across open flagstones, and a messenger was seen waiting there.',
+    'The brass tube pulls toward open stone where three footpaths meet.',
+  ],
+  transit_stop: [
+    'Wayfarers drop more than tickets at a public stop; a mark was left for you.',
+    'A lantern-runner set a dead-drop beside the shelter before moving on.',
+  ],
+  default: [
+    'Your ledger points to this public ground as the next anchor of the ward.',
+    'A rumor in the margin marks this public corner as the place to listen next.',
+  ],
+};
+
+function pickRandom<T>(items: T[]): T {
+  return items[Math.floor(Math.random() * items.length)];
+}
+
+export function createQuestSeed(mode: WalkMode): QuestSeed {
+  const title = pickRandom(QUEST_TITLES);
+  const patronOrVoice = pickRandom(PATRONS);
+  const keyObject = pickRandom(KEY_OBJECTS);
+  const premise = pickRandom(PREMISES);
+
+  return {
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    title,
+    premise,
+    patronOrVoice,
+    keyObject,
+    namedElements: [patronOrVoice.split(',')[0], keyObject.split(' that ')[0]],
+    targetStops: mode === 'quest' ? 3 : 0,
+  };
+}
+
+export function createDestinationFromAnchor(
+  anchor: PublicAnchor
+): QuestDestination {
+  const reasons =
+    DESTINATION_REASONS[anchor.kind] ?? DESTINATION_REASONS.default;
+  return {
+    id: anchor.id,
+    name: anchor.name,
+    kind: anchor.kind,
+    ambience: anchor.ambience,
+    lat: anchor.lat,
+    lng: anchor.lng,
+    fictionalReason: pickRandom(reasons),
+  };
+}
+
+const NON_ENDING_BEATS: BeatType[] = [
+  'discovery',
+  'bargain',
+  'false lead',
+  'empty place',
+  'complication',
+];
+
+export function chooseNextBeat(
+  mode: WalkMode,
+  stopsSoFar: StopRecord[],
+  seed: QuestSeed,
+  outcome: StopOutcome
+): BeatType {
+  const nextIndex = stopsSoFar.length + 1;
+
+  if (
+    mode === 'quest' &&
+    outcome === 'arrived_at_destination' &&
+    nextIndex >= seed.targetStops
+  ) {
+    return 'ending';
+  }
+
+  const lastBeat = stopsSoFar[stopsSoFar.length - 1]?.beat;
+  const pool = NON_ENDING_BEATS.filter((b) => b !== lastBeat);
+
+  if (nextIndex === 1) {
+    return Math.random() < 0.65 ? 'discovery' : 'complication';
+  }
+
+  return pickRandom(pool);
+}
+
+export function buildQuestSummary(seed: QuestSeed, stops: StopRecord[]): string {
+  const header = `Title: ${seed.title}. Patron/thread: ${seed.patronOrVoice}. Object carried: ${seed.keyObject}. Premise: ${seed.premise}`;
+
+  if (stops.length === 0) {
+    return `${header} No stops have been opened yet.`;
+  }
+
+  const recentStops = stops.slice(-4).map((s) => {
+    const snippet = s.scene.replace(/\s+/g, ' ').slice(0, 140).trim();
+    return `Stop ${s.index} (${s.place}, ${s.ambience}, beat: ${s.beat}): ${snippet}…`;
+  });
+
+  return `${header}\nRecent stops:\n${recentStops.join('\n')}`;
+}
+
+function getWordTargetForBeat(beat: BeatType): string {
+  if (beat === 'ending') return 'about 300 to 350 words';
+  if (beat === 'empty place') return 'about 180 to 220 words';
+  return 'about 250 words';
+}
+
+export interface BuildPromptInput {
+  mode: WalkMode;
+  seed: QuestSeed;
+  stops: StopRecord[];
+  trail: TrailSummary;
+  stopPlace: string;
+  stopAmbience: AmbienceLabel;
+  isResidential: boolean;
+  beat: BeatType;
+  outcome: StopOutcome;
+  destination: QuestDestination | null;
+  nextDestinationHint?: string | null;
+}
+
+export function buildStoryPrompt(input: BuildPromptInput): string {
+  const questSummary = buildQuestSummary(input.seed, input.stops);
+  const lastScene =
+    input.stops.length > 0
+      ? input.stops[input.stops.length - 1].scene
+      : 'None yet. This is the opening page of the walk.';
+
+  const stretchesText =
+    input.trail.stretches.length > 0
+      ? input.trail.stretches.join('; ')
+      : 'a short unrecorded stretch';
+  const ambienceNotes =
+    input.trail.ambienceNotes.length > 0
+      ? input.trail.ambienceNotes.join(', ')
+      : input.stopAmbience;
+  const passedText =
+    input.trail.passedFeatures.length > 0
+      ? input.trail.passedFeatures.join('; ')
+      : 'none recorded';
+
+  const partialWalkNote = input.trail.hasUnrecordedGap
+    ? 'Part of the walk was not recorded while the screen was hidden; use only the stretches listed above and do not invent unobserved streets.'
+    : 'If part of the walk was not recorded, use only the stretches listed above.';
+
+  const residentialLine = input.isResidential
+    ? '- The surroundings are residential: do not name any private home, house number, or front door, and do not describe any house as enterable. If the scene needs a tavern, shrine, or shop, place that fiction at the public stop itself.'
+    : '- If the surroundings are residential, do not name or send the player to any private home.';
+
+  const beatInstruction = `Beat for this stop: ${input.beat}. Include one concrete sensory image, carry forward existing names or objects, and keep the voice consistent with tabletop fantasy.`;
+
+  const wordTarget = getWordTargetForBeat(input.beat);
+
+  if (input.mode === 'drift') {
+    return [
+      `Write one scene of ${wordTarget} in a consistent fantasy voice.`,
+      '',
+      'Quest so far:',
+      questSummary,
+      '',
+      'Last scene:',
+      lastScene,
+      '',
+      'This is a drift. The player walked with no marked destination and then stopped.',
+      '',
+      'The walk before the stop:',
+      `- Stretches crossed: ${stretchesText}`,
+      `- Ambience along the way: ${ambienceNotes}`,
+      `- Public things passed: ${passedText}`,
+      'Use one or two of these as memory in the scene.',
+      '',
+      'The stop:',
+      '- The player pressed Stop here.',
+      `- They are at a public point: ${input.stopPlace}`,
+      `- Ambience of the stop: ${input.stopAmbience}`,
+      residentialLine,
+      '',
+      beatInstruction,
+      partialWalkNote,
+      '',
+      'End with one next lead, or leave the next stretch open for another drift.',
+      'Return only the scene text.',
+    ].join('\n');
+  }
+
+  // Quest stop (either arrived at marked destination or stopped elsewhere as an off-route drift)
+  const destinationLine =
+    input.outcome === 'arrived_at_destination'
+      ? `This is a quest stop. The player reached the marked public destination: ${input.destination?.name ?? input.stopPlace} (${input.destination?.fictionalReason ?? 'the marked place'}).`
+      : `This is a quest walk, but the player stopped elsewhere before reaching the marked place (${input.destination?.name ?? 'the marked place'}). Treat this stop as an off-route drift from their current public spot, then keep the quest moving.`;
+
+  const endingLine =
+    input.beat === 'ending'
+      ? 'This is the closing scene of the quest. Resolve the thread cleanly with a satisfying tabletop-fantasy ending.'
+      : input.nextDestinationHint
+        ? `End with one clear reason to walk on toward ${input.nextDestinationHint}.`
+        : 'End with one next lead that gives the player a reason to walk again.';
+
+  return [
+    `Write one scene of ${wordTarget} in a consistent fantasy voice.`,
+    '',
+    'Quest so far:',
+    questSummary,
+    '',
+    'Last scene:',
+    lastScene,
+    '',
+    destinationLine,
+    '',
+    'The walk before the stop:',
+    `- Stretches crossed: ${stretchesText}`,
+    `- Ambience along the way: ${ambienceNotes}`,
+    `- Public things passed: ${passedText}`,
+    'Use one or two of these as memory in the scene.',
+    '',
+    'The stop:',
+    '- The player pressed Stop here.',
+    `- They are at a public point: ${input.stopPlace}`,
+    `- Ambience of the stop: ${input.stopAmbience}`,
+    residentialLine,
+    '',
+    beatInstruction,
+    partialWalkNote,
+    '',
+    endingLine,
+    'Return only the scene text.',
+  ].join('\n');
+}
