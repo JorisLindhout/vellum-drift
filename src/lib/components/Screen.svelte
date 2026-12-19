@@ -41,7 +41,7 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    background-color: var(--color-bg);
+    background-color: transparent;
     color: var(--color-ink);
     padding:
       max(var(--space-5), env(safe-area-inset-top))

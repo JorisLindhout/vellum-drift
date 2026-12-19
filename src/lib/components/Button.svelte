@@ -52,25 +52,29 @@
     min-width: var(--touch-target);
     padding: var(--space-3) var(--space-5);
     border-radius: var(--radius-md);
-    border: 2px solid transparent;
+    border: none;
     font-family: var(--font-sans);
     font-size: var(--text-base);
     font-weight: 600;
+    letter-spacing: -0.005em;
     line-height: 1.2;
     text-align: center;
     cursor: pointer;
     user-select: none;
     touch-action: manipulation;
+    backdrop-filter: blur(var(--blur-md)) saturate(1.25);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.25);
     transition:
       background-color var(--motion-fast) var(--ease-standard),
-      border-color var(--motion-fast) var(--ease-standard),
+      box-shadow var(--motion-fast) var(--ease-standard),
       transform var(--motion-fast) var(--ease-standard);
   }
 
   .vd-btn--large {
     min-height: 3.75rem;
     padding: var(--space-4) var(--space-6);
-    font-size: 1.125rem;
+    border-radius: var(--radius-lg);
+    font-size: 1.09375rem;
   }
 
   .vd-btn--full {
@@ -80,19 +84,21 @@
   .vd-btn--primary {
     background-color: var(--color-accent);
     color: var(--color-accent-ink);
-    border-color: var(--color-accent);
-    box-shadow: var(--shadow-sm);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.36),
+      var(--shadow-sm);
   }
 
   .vd-btn--primary:hover:not(:disabled) {
     background-color: var(--color-accent-hover);
-    border-color: var(--color-accent-hover);
   }
 
   .vd-btn--secondary {
     background-color: var(--color-secondary-bg);
     color: var(--color-secondary-ink);
-    border-color: var(--color-secondary-border);
+    box-shadow:
+      inset 0 1px 0 var(--color-specular),
+      var(--shadow-sm);
   }
 
   .vd-btn--secondary:hover:not(:disabled) {
@@ -102,7 +108,8 @@
   .vd-btn--ghost {
     background-color: transparent;
     color: var(--color-ink);
-    border-color: var(--color-border);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
   }
 
   .vd-btn--ghost:hover:not(:disabled) {
@@ -112,15 +119,17 @@
   .vd-btn--danger {
     background-color: var(--color-danger-bg);
     color: var(--color-danger-ink);
-    border-color: var(--color-danger-border);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 216, 216, 0.14),
+      var(--shadow-sm);
   }
 
   .vd-btn:active:not(:disabled) {
-    transform: scale(0.98);
+    transform: scale(0.985);
   }
 
   .vd-btn:disabled {
-    opacity: 0.55;
+    opacity: 0.5;
     cursor: not-allowed;
   }
 

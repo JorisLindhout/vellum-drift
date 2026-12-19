@@ -79,11 +79,13 @@
 
   .rec-empty {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
+    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
     border-radius: var(--radius-lg);
     padding: var(--space-5);
     color: var(--color-ink-muted);
     font-size: var(--text-base);
+    box-shadow: inset 0 1px 0 var(--color-hairline);
   }
 
   .rec-list {
@@ -97,12 +99,14 @@
 
   .rec-item {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
+    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
     border-radius: var(--radius-md);
     padding: var(--space-4);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
+    box-shadow: inset 0 1px 0 var(--color-hairline);
   }
 
   .rec-item__top {

@@ -164,7 +164,7 @@
                   'line-join': 'round',
                 },
                 paint: {
-                  'line-color': '#4f2d7f',
+                  'line-color': '#212d40',
                   'line-width': 5,
                   'line-opacity': 0.9,
                 },
@@ -337,11 +337,15 @@
 
   .map-frame {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
+    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
     border-radius: var(--radius-lg);
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    box-shadow:
+      inset 0 1px 0 var(--color-hairline),
+      var(--shadow-sm);
   }
 
   .map-canvas {
@@ -353,7 +357,7 @@
 
   .map-attribution {
     padding: var(--space-3) var(--space-4);
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--color-hairline);
     font-size: var(--text-xs);
     color: var(--color-ink-muted);
     display: flex;
@@ -372,9 +376,11 @@
 
   .nearby-list {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
+    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
     border-radius: var(--radius-md);
     padding: var(--space-4);
+    box-shadow: inset 0 1px 0 var(--color-hairline);
   }
 
   .nearby-list__title {
@@ -400,25 +406,25 @@
   :global(.vd-marker) {
     border-radius: 50%;
     border: 3px solid #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 2px 8px rgba(17, 21, 28, 0.45);
   }
 
   :global(.vd-marker--player) {
     width: 18px;
     height: 18px;
-    background-color: #1558b0;
+    background-color: #212d40;
   }
 
   :global(.vd-marker--dest) {
     width: 22px;
     height: 22px;
-    background-color: #b84a27;
+    background-color: #d98a4e;
   }
 
   :global(.vd-marker--context) {
     width: 12px;
     height: 12px;
-    background-color: #1f6f43;
+    background-color: #2fa6a0;
     border-width: 2px;
   }
 </style>

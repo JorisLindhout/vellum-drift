@@ -69,10 +69,13 @@
 <style>
   .vd-story {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
+    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
     border-radius: var(--radius-lg);
     padding: var(--space-5);
-    box-shadow: var(--shadow-sm);
+    box-shadow:
+      inset 0 1px 0 var(--color-hairline),
+      var(--shadow-sm);
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
@@ -82,7 +85,7 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
-    border-bottom: 1px solid var(--color-border);
+    border-bottom: 1px solid var(--color-hairline);
     padding-bottom: var(--space-4);
   }
 
@@ -105,7 +108,9 @@
 
   .vd-story__prose {
     font-family: var(--font-serif);
+    font-optical-sizing: auto;
     font-size: var(--text-story);
+    font-weight: 400;
     line-height: var(--leading-story);
     color: var(--color-ink);
     max-width: var(--measure-reading);
@@ -117,7 +122,7 @@
   .vd-story__note {
     font-size: var(--text-sm);
     color: var(--color-ink-muted);
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--color-hairline);
     padding-top: var(--space-3);
   }
 </style>

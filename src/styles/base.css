@@ -11,12 +11,20 @@ html {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
 }
 
 body {
   margin: 0;
   min-height: 100dvh;
   background-color: var(--color-bg);
+  background-image:
+    radial-gradient(85% 65% at 15% 0%, rgba(54, 65, 86, 0.42) 0%, transparent 65%),
+    radial-gradient(75% 55% at 90% 18%, rgba(33, 45, 64, 0.56) 0%, transparent 70%),
+    radial-gradient(60% 50% at 50% 100%, rgba(33, 45, 64, 0.35) 0%, transparent 72%);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-feature-settings: 'kern' 1, 'liga' 1;
 }
@@ -31,14 +39,17 @@ h1,
 h2,
 h3 {
   font-family: var(--font-serif);
-  font-weight: 600;
+  font-optical-sizing: auto;
+  font-weight: 500;
   line-height: var(--leading-tight);
-  letter-spacing: -0.01em;
+  letter-spacing: -0.015em;
+  text-wrap: balance;
   margin: 0;
 }
 
 p {
   margin: 0;
+  text-wrap: pretty;
 }
 
 button,
@@ -50,7 +61,7 @@ textarea {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-focus);
+  outline: 2.5px solid var(--color-focus);
   outline-offset: 3px;
 }
 

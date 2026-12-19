@@ -67,13 +67,16 @@
 
   .cap-card {
     background-color: var(--color-surface);
-    border: 1px solid var(--color-border);
+    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
     border-radius: var(--radius-lg);
     padding: var(--space-5);
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    box-shadow: var(--shadow-sm);
+    box-shadow:
+      inset 0 1px 0 var(--color-hairline),
+      var(--shadow-sm);
   }
 
   .cap-lead {
@@ -89,7 +92,6 @@
     padding: var(--space-3) var(--space-4);
     background-color: var(--color-surface-subtle);
     border-radius: var(--radius-md);
-    border: 1px solid var(--color-border);
   }
 
   .cap-subhead {
@@ -111,7 +113,7 @@
   .cap-disclaimer {
     font-size: var(--text-sm);
     color: var(--color-ink-muted);
-    border-top: 1px solid var(--color-border);
+    border-top: 1px solid var(--color-hairline);
     padding-top: var(--space-3);
   }
 </style>

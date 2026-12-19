@@ -123,28 +123,26 @@
     {/if}
 
     <footer class="lock-controls">
-      <div class="lock-controls__backing">
-        <Button
-          variant="primary"
-          size="large"
-          fullWidth
-          disabled={busy}
-          loading={busy}
-          onclick={onStopHere}
-        >
-          Stop here
-        </Button>
+      <Button
+        variant="primary"
+        size="large"
+        fullWidth
+        disabled={busy}
+        loading={busy}
+        onclick={onStopHere}
+      >
+        Stop here
+      </Button>
 
-        <Button
-          variant="secondary"
-          size="large"
-          fullWidth
-          disabled={busy}
-          onclick={onOpenDirections}
-        >
-          Directions
-        </Button>
-      </div>
+      <Button
+        variant="secondary"
+        size="large"
+        fullWidth
+        disabled={busy}
+        onclick={onOpenDirections}
+      >
+        Directions
+      </Button>
     </footer>
   </div>
 </main>
@@ -165,19 +163,21 @@
       max(var(--space-4), env(safe-area-inset-left));
   }
 
-  /* Pure CSS multi-color morphing gradient layers */
+  /* Pure CSS multi-color morphing gradient layers (#11151C / #212D40 / #364156 + brights) */
   .lock-gradient {
     position: absolute;
     inset: -35%;
     z-index: 0;
     background-color: var(--lock-base);
     background-image:
-      radial-gradient(48% 46% at 22% 24%, var(--lock-c1) 0%, transparent 72%),
-      radial-gradient(50% 48% at 80% 22%, var(--lock-c2) 0%, transparent 70%),
-      radial-gradient(52% 50% at 74% 80%, var(--lock-c3) 0%, transparent 72%),
-      radial-gradient(48% 50% at 20% 78%, var(--lock-c4) 0%, transparent 72%);
+      radial-gradient(56% 52% at 24% 20%, var(--lock-slate) 0%, transparent 72%),
+      radial-gradient(60% 54% at 78% 76%, var(--lock-mid) 0%, transparent 74%),
+      radial-gradient(46% 44% at 20% 28%, var(--lock-c4) 0%, transparent 70%),
+      radial-gradient(48% 46% at 82% 24%, var(--lock-c2) 0%, transparent 68%),
+      radial-gradient(50% 48% at 72% 80%, var(--lock-c1) 0%, transparent 70%),
+      radial-gradient(44% 46% at 18% 78%, var(--lock-c3) 0%, transparent 70%);
     background-size: 135% 135%;
-    filter: saturate(1.12);
+    filter: saturate(1.16);
     will-change: transform, background-position;
     animation: vd-morph-drift 22s ease-in-out infinite alternate;
   }
@@ -187,30 +187,44 @@
     position: absolute;
     inset: 0;
     background-image:
-      radial-gradient(42% 44% at 55% 48%, var(--lock-c2) 0%, transparent 68%),
-      radial-gradient(40% 40% at 38% 62%, var(--lock-c3) 0%, transparent 70%);
-    opacity: 0.72;
+      radial-gradient(42% 44% at 56% 46%, var(--lock-c2) 0%, transparent 68%),
+      radial-gradient(40% 40% at 38% 64%, var(--lock-c1) 0%, transparent 70%);
+    opacity: 0.52;
     mix-blend-mode: screen;
     will-change: transform;
     animation: vd-morph-counter 29s ease-in-out infinite alternate;
   }
 
+  /* Soft dark vignette to preserve calm atmosphere & WCAG AA legibility */
+  .lock-surface::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: radial-gradient(
+      90% 80% at 50% 45%,
+      rgba(17, 21, 28, 0.14) 0%,
+      rgba(17, 21, 28, 0.48) 100%
+    );
+  }
+
   @keyframes vd-morph-drift {
     0% {
       transform: translate3d(-4%, -3%, 0) scale(1.04) rotate(0deg);
-      background-position: 0% 0%, 100% 0%, 100% 100%, 0% 100%;
+      background-position: 0% 0%, 100% 100%, 0% 0%, 100% 0%, 100% 100%, 0% 100%;
     }
     33% {
       transform: translate3d(5%, -5%, 0) scale(1.12) rotate(5deg);
-      background-position: 35% 25%, 70% 15%, 65% 85%, 25% 70%;
+      background-position: 30% 20%, 70% 80%, 35% 25%, 70% 15%, 65% 85%, 25% 70%;
     }
     66% {
       transform: translate3d(-3%, 5%, 0) scale(1.08) rotate(-4deg);
-      background-position: 15% 65%, 85% 45%, 45% 60%, 55% 25%;
+      background-position: 20% 60%, 80% 40%, 15% 65%, 85% 45%, 45% 60%, 55% 25%;
     }
     100% {
       transform: translate3d(4%, 3%, 0) scale(1.14) rotate(3deg);
-      background-position: 60% 10%, 25% 75%, 80% 35%, 10% 55%;
+      background-position: 55% 15%, 30% 75%, 60% 10%, 25% 75%, 80% 35%, 10% 55%;
     }
   }
 
@@ -263,18 +277,26 @@
 
   .lock-end-btn {
     flex-shrink: 0;
-    width: 2.5rem;
-    height: 2.5rem;
+    width: 2.75rem;
+    height: 2.75rem;
     border-radius: 999px;
-    border: 1px solid var(--color-lock-border);
-    background-color: var(--color-lock-panel);
+    border: none;
+    background-color: var(--color-lock-pill);
     color: var(--color-lock-ink);
+    backdrop-filter: blur(var(--blur-sm)) saturate(1.25);
+    -webkit-backdrop-filter: blur(var(--blur-sm)) saturate(1.25);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    box-shadow: var(--shadow-sm);
-    transition: opacity 0.15s ease, transform 0.15s ease;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      var(--shadow-sm);
+    transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
+  }
+
+  .lock-end-btn:hover:not(:disabled) {
+    background-color: rgba(17, 21, 28, 0.68);
   }
 
   .lock-end-btn:active:not(:disabled) {
@@ -289,10 +311,13 @@
   .lock-panel {
     background-color: var(--color-lock-panel);
     color: var(--color-lock-ink);
-    border: 1px solid var(--color-lock-border);
+    backdrop-filter: blur(var(--blur-lg)) saturate(1.3);
+    -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(1.3);
     border-radius: var(--radius-lg);
     padding: var(--space-5);
-    box-shadow: var(--shadow-md);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.12),
+      var(--shadow-md);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
@@ -316,12 +341,9 @@
     color: var(--color-lock-muted);
   }
 
-  .lock-controls__backing {
-    background-color: var(--color-lock-panel);
-    border: 1px solid var(--color-lock-border);
-    border-radius: var(--radius-lg);
-    padding: var(--space-4);
-    box-shadow: var(--shadow-md);
+  .lock-controls {
+    --color-secondary-bg: rgba(17, 21, 28, 0.54);
+    --color-secondary-hover: rgba(17, 21, 28, 0.68);
     display: flex;
     flex-direction: column;
     gap: var(--space-3);

@@ -48,32 +48,35 @@
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding: var(--space-4);
+    padding: var(--space-4) var(--space-4) var(--space-4) calc(var(--space-4) + 2px);
     border-radius: var(--radius-md);
-    border: 2px solid transparent;
+    border: none;
+    border-left: 3px solid transparent;
+    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
   }
 
   .vd-banner--error {
     background-color: var(--color-danger-bg);
-    border-color: var(--color-danger-border);
+    border-left-color: var(--color-danger-accent);
     color: var(--color-danger-ink);
   }
 
   .vd-banner--warning {
     background-color: var(--color-warning-bg);
-    border-color: var(--color-warning-border);
+    border-left-color: var(--color-warning-accent);
     color: var(--color-warning-ink);
   }
 
   .vd-banner--info {
     background-color: var(--color-info-bg);
-    border-color: var(--color-info-border);
+    border-left-color: var(--color-info-accent);
     color: var(--color-info-ink);
   }
 
   .vd-banner--success {
     background-color: var(--color-success-bg);
-    border-color: var(--color-success-border);
+    border-left-color: var(--color-success-accent);
     color: var(--color-success-ink);
   }
 
