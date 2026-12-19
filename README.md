@@ -73,14 +73,14 @@ Directions load **MapLibre GL** lazily only when you tap **Directions**, and rel
 
 Every story page is written by a model in a single call per stop. If no model credentials are configured, pressing **Stop here** returns an error and a retry button—it never substitutes a canned or template scene.
 
-1. **On Cloudflare Workers (production / `wrangler dev`)**: `wrangler.jsonc` binds Cloudflare Workers AI as `AI` (`"ai": { "binding": "AI" }`) and defaults to `@cf/meta/llama-3.1-8b-instruct` (configurable via `WORKERS_AI_MODEL`).
-2. **Local Vite dev (`npm run dev`)**: Copy `.env.example` to `.env` (or `.dev.vars.example` to `.dev.vars` for `wrangler dev`) and set:
+1. **On Cloudflare Workers (production and `npm run dev:worker`)**: `wrangler.jsonc` binds Cloudflare Workers AI as `AI` (`"ai": { "binding": "AI" }`) and defaults to `@cf/meta/llama-3.1-8b-instruct` (configurable via `WORKERS_AI_MODEL`). `wrangler dev` runs the model through this binding, so run `npx wrangler login` once and no API token is needed.
+2. **Local Vite dev (`npm run dev`)**: Vite has no Workers AI binding, so it calls the Workers AI REST API directly. Copy `.env.example` to `.env` and set:
    ```bash
    CLOUDFLARE_ACCOUNT_ID=your_account_id
    CLOUDFLARE_API_TOKEN=your_workers_ai_token
    WORKERS_AI_MODEL=@cf/meta/llama-3.1-8b-instruct
    ```
-   Do not commit `.env` or `.dev.vars`.
+   Do not commit `.env`.
 
 ## Later deploy notes (`vellum-drift.joris.wtf`)
 

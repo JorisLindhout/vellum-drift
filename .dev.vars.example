@@ -1,4 +1,0 @@
-# Copy to .dev.vars for `wrangler dev` local Workers AI REST fallback (do not commit .dev.vars)
-CLOUDFLARE_ACCOUNT_ID=
-CLOUDFLARE_API_TOKEN=
-WORKERS_AI_MODEL=@cf/meta/llama-3.1-8b-instruct
