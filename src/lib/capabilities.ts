@@ -1,3 +1,5 @@
+import { isDevSimActive } from './devSim.svelte';
+
 export type CapabilityIssue =
   | 'non_phone'
   | 'insecure_context'
@@ -54,6 +56,19 @@ export function detectPhoneClassDevice(): boolean {
 }
 
 export async function checkCapabilities(): Promise<CapabilityReport> {
+  if (isDevSimActive()) {
+    return {
+      supported: true,
+      issue: null,
+      details: {
+        isPhone: true,
+        isSecureContext: true,
+        hasGeolocation: true,
+        permissionState: 'granted',
+      },
+    };
+  }
+
   const isPhone = detectPhoneClassDevice();
   const isSecure = typeof window !== 'undefined' && window.isSecureContext;
   const hasGeolocation =

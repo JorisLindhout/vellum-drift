@@ -8,6 +8,9 @@
   import DirectionsScreen from './lib/screens/DirectionsScreen.svelte';
   import StoryScreen from './lib/screens/StoryScreen.svelte';
   import RecordScreen from './lib/screens/RecordScreen.svelte';
+  import DevSimBar from './lib/components/DevSimBar.svelte';
+
+  const isDev = import.meta.env.DEV;
 
   onMount(() => {
     void walkStore.init();
@@ -80,6 +83,10 @@
     onStart={(mode) => void walkStore.startWalk(mode)}
     onDismissError={() => walkStore.dismissError()}
   />
+{/if}
+
+{#if isDev}
+  <DevSimBar />
 {/if}
 
 <style>

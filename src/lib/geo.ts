@@ -1,4 +1,5 @@
 import type { Coordinates, QuestDestination } from '../../shared/types';
+import { devSim, isDevSimActive } from './devSim.svelte';
 
 export type GeoErrorCode =
   | 'PERMISSION_DENIED'
@@ -55,6 +56,10 @@ export function getFreshLocationFix(options?: {
   timeoutMs?: number;
   maxAcceptableAccuracyMeters?: number;
 }): Promise<Coordinates> {
+  if (isDevSimActive()) {
+    return Promise.resolve(devSim.getCurrentCoordinates());
+  }
+
   const timeoutMs = options?.timeoutMs ?? 12000;
   const maxAccuracy = options?.maxAcceptableAccuracyMeters ?? 150;
 

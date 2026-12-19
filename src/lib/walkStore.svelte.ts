@@ -19,6 +19,7 @@ import {
   haversineMeters,
   isAtDestination,
 } from './geo';
+import { devSim, isDevSimActive } from './devSim.svelte';
 import {
   ClientApiError,
   fetchPlaces,
@@ -106,6 +107,7 @@ export class WalkStore {
   );
 
   private watchId: number | null = null;
+  private devSimUnsubscribe: (() => void) | null = null;
   private lastTrailEnrichPos: Coordinates | null = null;
   private wakeLock = new WakeLockController((status) => {
     this.wakeLockStatus = status;
@@ -248,6 +250,20 @@ export class WalkStore {
   }
 
   private startWatchingLocation(): void {
+    if (isDevSimActive()) {
+      if (this.devSimUnsubscribe) return;
+      this.devSimUnsubscribe = devSim.subscribe((coords) => {
+        this.lastKnownPosition = coords;
+        this.trail = {
+          ...this.trail,
+          sampleCount: this.trail.sampleCount + 1,
+        };
+        void this.maybeEnrichTrail(coords);
+        this.persist();
+      });
+      return;
+    }
+
     if (
       typeof navigator === 'undefined' ||
       !('geolocation' in navigator) ||
@@ -291,6 +307,10 @@ export class WalkStore {
   }
 
   private stopWatchingLocation(): void {
+    if (this.devSimUnsubscribe) {
+      this.devSimUnsubscribe();
+      this.devSimUnsubscribe = null;
+    }
     if (
       this.watchId !== null &&
       typeof navigator !== 'undefined' &&
