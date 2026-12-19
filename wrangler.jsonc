@@ -22,9 +22,8 @@
     "traces": {
       "enabled": true
     }
-  }
-  // Later custom domain (do not deploy yet):
-  // "routes": [
-  //   { "pattern": "vellum-drift.joris.wtf", "custom_domain": true }
-  // ]
+  },
+  "routes": [
+    { "pattern": "vellum-drift.joris.wtf", "custom_domain": true }
+  ]
 }

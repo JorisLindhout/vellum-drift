@@ -90,13 +90,13 @@ This repository is intentionally **not deployed** and DNS is **not configured** 
    ```bash
    npx wrangler login
    ```
-2. Uncomment the custom domain route in `wrangler.jsonc`:
+2. The custom domain route is already set in `wrangler.jsonc`:
    ```jsonc
    "routes": [
      { "pattern": "vellum-drift.joris.wtf", "custom_domain": true }
    ]
    ```
-   (Ensure the `joris.wtf` zone is active in the same Cloudflare account so Cloudflare can provision the DNS record and TLS certificate automatically.)
+   Deploying creates the DNS record and TLS certificate for `vellum-drift.joris.wtf`. The `joris.wtf` zone must be active in the same Cloudflare account as the Worker, or the deploy fails. Until you deploy, nothing is published under that name.
 3. Optionally configure `VITE_TILE_URL` to a production-permitted tile source before building.
 4. Build the static frontend and deploy the Worker (which serves both `./dist` static assets and `/api/*` endpoints):
    ```bash
