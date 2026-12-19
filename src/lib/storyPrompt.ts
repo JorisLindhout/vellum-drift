@@ -96,12 +96,13 @@ function cleanSeedField(value: unknown, maxLength: number): string | null {
   return cleaned;
 }
 
-// Model output may wrap the JSON in extra text, so take the outermost object.
+// Model output may wrap the JSON in extra text or fences, so take the outermost object.
 function extractJsonObject(text: string): string | null {
-  const start = text.indexOf('{');
-  const end = text.lastIndexOf('}');
+  const stripped = text.replace(/```(?:json)?/gi, '').trim();
+  const start = stripped.indexOf('{');
+  const end = stripped.lastIndexOf('}');
   if (start === -1 || end <= start) return null;
-  return text.slice(start, end + 1);
+  return stripped.slice(start, end + 1).replace(/,\s*}/g, '}');
 }
 
 // Returns null when the model output is not a usable seed; the caller may retry.
@@ -119,9 +120,18 @@ export function parseQuestSeed(text: string, mode: WalkMode, id: string): QuestS
   const fields = data as Record<string, unknown>;
 
   const title = cleanSeedField(fields.title, SEED_FIELD_LIMITS.title);
-  const patronOrVoice = cleanSeedField(fields.patron, SEED_FIELD_LIMITS.patronOrVoice);
-  const keyObject = cleanSeedField(fields.keyObject, SEED_FIELD_LIMITS.keyObject);
-  const premise = cleanSeedField(fields.premise, SEED_FIELD_LIMITS.premise);
+  const patronOrVoice = cleanSeedField(
+    fields.patron ?? fields.patronOrVoice ?? fields.patron_or_voice,
+    SEED_FIELD_LIMITS.patronOrVoice
+  );
+  const keyObject = cleanSeedField(
+    fields.keyObject ?? fields.key_object ?? fields.object,
+    SEED_FIELD_LIMITS.keyObject
+  );
+  const premise = cleanSeedField(
+    fields.premise ?? fields.summary,
+    SEED_FIELD_LIMITS.premise
+  );
   if (!title || !patronOrVoice || !keyObject || !premise) return null;
 
   return {

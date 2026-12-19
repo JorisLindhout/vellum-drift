@@ -116,6 +116,7 @@ async function requestQuestSeed(mode: WalkMode): Promise<QuestSeed> {
       rememberSeed(storage, seed);
       return seed;
     }
+    console.warn(`[seed] Attempt ${attempt + 1} returned unreadable seed:`, response.text);
   }
 
   throw new ClientApiError(

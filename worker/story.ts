@@ -226,8 +226,8 @@ export async function generateSeedText(
     {
       system: SEED_SYSTEM_PROMPT,
       user: req.prompt,
-      maxTokens: 280,
-      temperature: 1.0,
+      maxTokens: 420,
+      temperature: 0.85,
       emptyMessage: 'The story model returned an empty premise. Try starting the walk again.',
     },
     env
