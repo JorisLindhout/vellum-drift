@@ -2,13 +2,14 @@
   import type { Snippet } from 'svelte';
 
   interface Props {
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-    size?: 'default' | 'large';
+    variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon';
+    size?: 'compact' | 'default' | 'large';
     fullWidth?: boolean;
     disabled?: boolean;
     loading?: boolean;
     type?: 'button' | 'submit' | 'reset';
     ariaLabel?: string;
+    title?: string;
     onclick?: () => void;
     children: Snippet;
   }
@@ -21,6 +22,7 @@
     loading = false,
     type = 'button',
     ariaLabel,
+    title,
     onclick,
     children,
   }: Props = $props();
@@ -32,6 +34,7 @@
   disabled={disabled || loading}
   aria-busy={loading || undefined}
   aria-label={ariaLabel}
+  {title}
   {onclick}
 >
   {#if loading}
@@ -71,6 +74,13 @@
       transform var(--motion-fast) var(--ease-standard);
   }
 
+  .vd-btn--compact {
+    min-height: 2.25rem;
+    min-width: 0;
+    padding: 0.35rem 0.65rem;
+    font-size: var(--text-sm);
+  }
+
   .vd-btn--large {
     min-height: 3.5rem;
     padding: var(--space-4) var(--space-6);
@@ -79,6 +89,26 @@
 
   .vd-btn--full {
     width: 100%;
+  }
+
+  .vd-btn--icon {
+    flex-shrink: 0;
+    width: 2.75rem;
+    height: 2.75rem;
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    padding: 0;
+    background-color: var(--color-lock-pill);
+    color: var(--color-ink);
+    backdrop-filter: blur(var(--blur-sm)) saturate(1.25);
+    -webkit-backdrop-filter: blur(var(--blur-sm)) saturate(1.25);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.14),
+      var(--shadow-sm);
+  }
+
+  .vd-btn--icon:hover:not(:disabled) {
+    background-color: rgba(17, 21, 28, 0.68);
   }
 
   /* Translucent smoked-amber glass pill */

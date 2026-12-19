@@ -3,6 +3,7 @@
   import Button from '../components/Button.svelte';
   import Banner from '../components/Banner.svelte';
   import StatusPill from '../components/StatusPill.svelte';
+  import Surface from '../components/Surface.svelte';
   import type { WakeLockStatus } from '../wakelock';
 
   interface Props {
@@ -56,10 +57,9 @@
         {/if}
       </div>
 
-      <button
-        type="button"
-        class="lock-end-btn"
-        aria-label="End walk"
+      <Button
+        variant="icon"
+        ariaLabel="End walk"
         title="End walk"
         disabled={busy}
         onclick={onEndWalk}
@@ -73,32 +73,34 @@
         >
           <rect x="3" y="3" width="10" height="10" rx="2" />
         </svg>
-      </button>
+      </Button>
     </header>
 
-    <section class="lock-panel" aria-live="polite">
-      <h1 class="lock-title">{seed.title}</h1>
+    <Surface as="section" tone="lock" padding="md" ariaLive="polite">
+      <div class="lock-panel-body">
+        <h1 class="lock-title">{seed.title}</h1>
 
-      {#if mode === 'quest' && destination}
-        <p class="lock-copy">
-          Head toward <strong>{destination.name}</strong>, or stop anywhere along the way.
-        </p>
-      {:else}
-        <p class="lock-copy">
-          Walk as far as you like. The page stays sealed until you stand still.
-        </p>
-      {/if}
+        {#if mode === 'quest' && destination}
+          <p class="lock-copy">
+            Head toward <strong>{destination.name}</strong>, or stop anywhere along the way.
+          </p>
+        {:else}
+          <p class="lock-copy">
+            Walk as far as you like. The page stays sealed until you stand still.
+          </p>
+        {/if}
 
-      {#if stopsOpened > 0}
-        <p class="lock-count">
-          {stopsOpened === 1 ? '1 page opened on this walk.' : `${stopsOpened} pages opened on this walk.`}
-        </p>
-      {/if}
+        {#if stopsOpened > 0}
+          <p class="lock-count">
+            {stopsOpened === 1 ? '1 page opened on this walk.' : `${stopsOpened} pages opened on this walk.`}
+          </p>
+        {/if}
 
-      {#if busy && busyMessage}
-        <p class="lock-busy">{busyMessage}</p>
-      {/if}
-    </section>
+        {#if busy && busyMessage}
+          <p class="lock-busy">{busyMessage}</p>
+        {/if}
+      </div>
+    </Surface>
 
     {#if errorMessage}
       <Banner
@@ -187,49 +189,7 @@
     gap: var(--space-2);
   }
 
-  .lock-end-btn {
-    flex-shrink: 0;
-    width: 2.75rem;
-    height: 2.75rem;
-    border-radius: 999px;
-    border: none;
-    background-color: var(--color-lock-pill);
-    color: var(--color-lock-ink);
-    backdrop-filter: blur(var(--blur-sm)) saturate(1.25);
-    -webkit-backdrop-filter: blur(var(--blur-sm)) saturate(1.25);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    cursor: pointer;
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.14),
-      var(--shadow-sm);
-    transition: background-color var(--motion-fast) var(--ease-standard), transform var(--motion-fast) var(--ease-standard);
-  }
-
-  .lock-end-btn:hover:not(:disabled) {
-    background-color: rgba(17, 21, 28, 0.68);
-  }
-
-  .lock-end-btn:active:not(:disabled) {
-    transform: scale(0.95);
-  }
-
-  .lock-end-btn:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-  }
-
-  .lock-panel {
-    background-color: var(--color-lock-panel);
-    color: var(--color-lock-ink);
-    backdrop-filter: blur(var(--blur-lg)) saturate(1.3);
-    -webkit-backdrop-filter: blur(var(--blur-lg)) saturate(1.3);
-    border-radius: var(--radius-lg);
-    padding: var(--space-5);
-    box-shadow:
-      inset 0 1px 0 rgba(255, 255, 255, 0.12),
-      var(--shadow-md);
+  .lock-panel-body {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);

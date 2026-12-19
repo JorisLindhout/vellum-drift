@@ -10,6 +10,7 @@
   import Button from '../components/Button.svelte';
   import Banner from '../components/Banner.svelte';
   import StatusPill from '../components/StatusPill.svelte';
+  import Surface from '../components/Surface.svelte';
   import { fetchWalkingRoute } from '../apiClient';
 
   interface Props {
@@ -242,7 +243,7 @@
     <Banner tone="info" message={routeNotice} />
   {/if}
 
-  <div class="map-frame">
+  <Surface padding="none">
     <div
       class="map-canvas"
       bind:this={mapContainer}
@@ -259,12 +260,12 @@
         Prototype raster tiles from the public OpenStreetMap tile server are for personal testing only; tiles load only for this open view and a public release requires a dedicated tile host.
       </p>
     </div>
-  </div>
+  </Surface>
 
   {#if mode === 'drift' && nearbyContext.length > 0}
-    <section class="nearby-list" aria-labelledby="nearby-heading">
+    <Surface as="section" padding="sm" ariaLabelledby="nearby-heading">
       <h2 id="nearby-heading" class="nearby-list__title">Nearby public ground</h2>
-      <ul>
+      <ul class="nearby-list__items">
         {#each nearbyContext.slice(0, 5) as place (place.id)}
           <li>
             <strong>{place.name}</strong>
@@ -272,7 +273,7 @@
           </li>
         {/each}
       </ul>
-    </section>
+    </Surface>
   {/if}
 
   {#if errorMessage}
@@ -335,19 +336,6 @@
     text-align: center;
   }
 
-  .map-frame {
-    background-color: var(--color-surface);
-    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    border-radius: var(--radius-lg);
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    box-shadow:
-      inset 0 1px 0 var(--color-hairline),
-      var(--shadow-sm);
-  }
-
   .map-canvas {
     width: 100%;
     height: min(52dvh, 26rem);
@@ -374,15 +362,6 @@
     line-height: 1.4;
   }
 
-  .nearby-list {
-    background-color: var(--color-surface);
-    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
-    border-radius: var(--radius-md);
-    padding: var(--space-4);
-    box-shadow: inset 0 1px 0 var(--color-hairline);
-  }
-
   .nearby-list__title {
     font-family: var(--font-sans);
     font-size: var(--text-sm);
@@ -390,7 +369,7 @@
     margin-bottom: var(--space-2);
   }
 
-  .nearby-list ul {
+  .nearby-list__items {
     margin: 0;
     padding-left: var(--space-5);
     display: flex;
@@ -405,26 +384,26 @@
 
   :global(.vd-marker) {
     border-radius: 50%;
-    border: 3px solid #ffffff;
+    border: 3px solid var(--color-ink);
     box-shadow: 0 2px 8px rgba(17, 21, 28, 0.45);
   }
 
   :global(.vd-marker--player) {
     width: 18px;
     height: 18px;
-    background-color: #212d40;
+    background-color: var(--color-bg-mid);
   }
 
   :global(.vd-marker--dest) {
     width: 22px;
     height: 22px;
-    background-color: #d98a4e;
+    background-color: var(--lock-c1);
   }
 
   :global(.vd-marker--context) {
     width: 12px;
     height: 12px;
-    background-color: #2fa6a0;
+    background-color: var(--lock-c2);
     border-width: 2px;
   }
 </style>

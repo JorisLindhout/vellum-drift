@@ -4,6 +4,7 @@
   import Button from '../components/Button.svelte';
   import StatusPill from '../components/StatusPill.svelte';
   import StoryPage from '../components/StoryPage.svelte';
+  import Surface from '../components/Surface.svelte';
   import { buildPsychogeoLayout } from '../psychogeoMap';
 
   interface Props {
@@ -81,11 +82,12 @@
       You ended the walk before stopping to open a page. Start a new Quest or Drift whenever you are ready to walk again.
     </p>
   {:else}
-    <figure class="plate" aria-label="Psychogeographic drift plate of this walk">
-      <div class="plate__caption-bar">
-        <span class="plate__plate-no">Plate · Dérive</span>
-        <span class="plate__plate-hint">Unscaled psychogeography</span>
-      </div>
+    <Surface padding="sm">
+      <figure class="plate" aria-label="Psychogeographic drift plate of this walk">
+        <div class="plate__caption-bar">
+          <span class="plate__plate-no">Plate · Dérive</span>
+          <span class="plate__plate-hint">Unscaled psychogeography</span>
+        </div>
 
       <svg
         class="plate__svg"
@@ -103,7 +105,7 @@
             markerHeight="6.5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="#c8645b" />
+            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--lock-c3)" />
           </marker>
           <marker
             id="arrow-drift"
@@ -114,7 +116,7 @@
             markerHeight="6.5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="#f4be7a" />
+            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--color-accent-solid)" />
           </marker>
           <marker
             id="arrow-partial"
@@ -125,7 +127,7 @@
             markerHeight="6.5"
             orient="auto-start-reverse"
           >
-            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="#2fa6a0" />
+            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--lock-c2)" />
           </marker>
 
           {#each layout.fragments as frag (frag.stop.id)}
@@ -249,7 +251,8 @@
           {/if}
         </figcaption>
       {/if}
-    </figure>
+      </figure>
+    </Surface>
 
     {#if selectedStop}
       <section class="rec-reader" aria-label="Selected stop scene">
@@ -259,28 +262,28 @@
           </span>
           <div class="rec-reader__nav">
             {#if stops.length > 1}
-              <button
-                type="button"
-                class="rec-reader__btn"
+              <Button
+                variant="secondary"
+                size="compact"
                 onclick={() => stepSelection(-1)}
               >
                 Prev
-              </button>
-              <button
-                type="button"
-                class="rec-reader__btn"
+              </Button>
+              <Button
+                variant="secondary"
+                size="compact"
                 onclick={() => stepSelection(1)}
               >
                 Next
-              </button>
+              </Button>
             {/if}
-            <button
-              type="button"
-              class="rec-reader__btn"
+            <Button
+              variant="ghost"
+              size="compact"
               onclick={() => (selectedId = null)}
             >
               Close
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -351,14 +354,6 @@
   /* Naked City psychogeographic plate */
   .plate {
     margin: 0;
-    background-color: var(--color-surface);
-    backdrop-filter: blur(var(--blur-md)) saturate(1.15);
-    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.15);
-    border-radius: var(--radius-lg);
-    padding: var(--space-3) var(--space-3) var(--space-4);
-    box-shadow:
-      inset 0 1px 0 var(--color-hairline),
-      var(--shadow-sm);
     display: flex;
     flex-direction: column;
     gap: var(--space-2);
@@ -397,15 +392,15 @@
   }
 
   .plate__arrow--direct {
-    stroke: #c8645b;
+    stroke: var(--lock-c3);
   }
 
   .plate__arrow--drift {
-    stroke: #f4be7a;
+    stroke: var(--color-accent-solid);
   }
 
   .plate__arrow--partial {
-    stroke: #2fa6a0;
+    stroke: var(--lock-c2);
     stroke-dasharray: 5 5;
   }
 
@@ -510,15 +505,15 @@
   }
 
   .plate__swatch--direct {
-    background-color: #c8645b;
+    background-color: var(--lock-c3);
   }
 
   .plate__swatch--drift {
-    background-color: #f4be7a;
+    background-color: var(--color-accent-solid);
   }
 
   .plate__swatch--partial {
-    border-top: 2px dashed #2fa6a0;
+    border-top: 2px dashed var(--lock-c2);
     height: 0;
   }
 
@@ -546,30 +541,8 @@
 
   .rec-reader__nav {
     display: flex;
-    gap: var(--space-2);
-  }
-
-  .rec-reader__btn {
-    appearance: none;
-    border: 1px solid var(--color-border);
-    background-color: var(--color-secondary-bg);
-    color: var(--color-secondary-ink);
-    font-family: var(--font-sans);
-    font-size: var(--text-xs);
-    font-weight: 600;
-    padding: 0.35rem 0.75rem;
-    border-radius: var(--radius-pill);
-    cursor: pointer;
-    transition: background-color var(--motion-fast) var(--ease-standard);
-  }
-
-  .rec-reader__btn:hover {
-    background-color: var(--color-secondary-hover);
-  }
-
-  .rec-reader__btn:focus-visible {
-    outline: 2px solid var(--color-focus);
-    outline-offset: 2px;
+    align-items: center;
+    gap: var(--space-3);
   }
 
   .rec-privacy {
