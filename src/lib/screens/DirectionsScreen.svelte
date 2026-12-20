@@ -9,7 +9,6 @@
   import Screen from '../components/Screen.svelte';
   import Button from '../components/Button.svelte';
   import Banner from '../components/Banner.svelte';
-  import StatusPill from '../components/StatusPill.svelte';
   import Surface from '../components/Surface.svelte';
   import { fetchWalkingRoute } from '../apiClient';
 
@@ -63,8 +62,7 @@
     async function mountMap() {
       if (!mapContainer) return;
       if (!position) {
-        mapError =
-          'Waiting for your phone’s location before the map can center. Close directions or wait a moment.';
+        mapError = 'Waiting for location.';
         return;
       }
 
@@ -105,11 +103,9 @@
 
         map.on('error', () => {
           if (!mapReady) {
-            mapError =
-              'The map could not finish loading right now. You can still return to the locked walk and stop anywhere.';
+            mapError = 'Map unavailable right now.';
           } else {
-            tileWarning =
-              'Some map tiles failed to load. The marker positions are still active.';
+            tileWarning = 'Some map tiles failed to load.';
           }
         });
 
@@ -117,7 +113,6 @@
           if (destroyed) return;
           mapReady = true;
 
-          // Player marker
           const playerEl = document.createElement('div');
           playerEl.className = 'vd-marker vd-marker--player';
           playerEl.setAttribute('aria-label', 'Your position');
@@ -140,7 +135,6 @@
             bounds.extend([destination.lng, destination.lat]);
             map.fitBounds(bounds, { padding: 56, maxZoom: 17, duration: 0 });
 
-            // Fetch walking route (optional; never blocks map or walk)
             const routeRes = await fetchWalkingRoute(
               position.lat,
               position.lng,
@@ -177,8 +171,7 @@
                 },
               });
             } else {
-              routeNotice =
-                'A walking path could not be drawn right now. Follow the destination pin on public streets.';
+              routeNotice = 'Route line unavailable.';
             }
           } else if (nearbyContext.length > 0) {
             for (const anchor of nearbyContext.slice(0, 6)) {
@@ -192,8 +185,7 @@
           }
         });
       } catch {
-        mapError =
-          'The map library could not be loaded. Close directions to return to your walk.';
+        mapError = 'Map unavailable right now.';
       }
     }
 
@@ -209,26 +201,30 @@
   });
 </script>
 
-<Screen title="Directions" label="Directions map">
+<Screen title="Map" label="Directions map">
   {#snippet header()}
     <div class="dir-header">
-      <div class="dir-header__row">
-        <h1 class="dir-title">Directions</h1>
-        <StatusPill tone="neutral">{mode === 'quest' ? 'Quest' : 'Drift'}</StatusPill>
+      <div class="dir-header__copy">
+        <h1 class="dir-title">
+          {mode === 'quest' && destination ? destination.name : 'Map'}
+        </h1>
+        {#if mode === 'quest' && routeDistance !== null}
+          <p class="dir-dist">{routeDistance}m</p>
+        {/if}
       </div>
-      {#if mode === 'quest' && destination}
-        <p class="dir-summary">
-          <strong>{destination.name}</strong>
-          {#if routeDistance !== null}
-            <span> · about {routeDistance}m on foot</span>
-          {/if}
-        </p>
-        <p class="dir-reason">{destination.fictionalReason}</p>
-      {:else}
-        <p class="dir-summary">
-          No marked destination. Your position and nearby public ground are shown below.
-        </p>
-      {/if}
+
+      <Button
+        variant="icon"
+        ariaLabel="Close map"
+        title="Close map"
+        disabled={busy}
+        onclick={onClose}
+      >
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M18 6 6 18" />
+          <path d="m6 6 12 12" />
+        </svg>
+      </Button>
     </div>
   {/snippet}
 
@@ -236,7 +232,7 @@
     <Banner
       tone="error"
       message={mapError}
-      actionLabel="Return to locked walk"
+      actionLabel="Back"
       onAction={onClose}
     />
   {/if}
@@ -258,35 +254,17 @@
     ></div>
 
     <div class="map-attribution">
-      <p>
-        Map data <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap contributors</a>.
-        Place data <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Powered by Geoapify</a>.
-      </p>
-      <p class="map-attribution__note">
-        Prototype raster tiles from the public OpenStreetMap tile server are for personal testing only; tiles load only for this open view and a public release requires a dedicated tile host.
-      </p>
+      <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">© OpenStreetMap</a>
+      ·
+      <a href="https://www.geoapify.com/" target="_blank" rel="noreferrer">Geoapify</a>
     </div>
   </Surface>
-
-  {#if mode === 'drift' && nearbyContext.length > 0}
-    <Surface as="section" padding="sm" ariaLabelledby="nearby-heading">
-      <h2 id="nearby-heading" class="nearby-list__title">Nearby public ground</h2>
-      <ul class="nearby-list__items">
-        {#each nearbyContext.slice(0, 5) as place (place.id)}
-          <li>
-            <strong>{place.name}</strong>
-            <span class="nearby-list__meta">({place.ambience})</span>
-          </li>
-        {/each}
-      </ul>
-    </Surface>
-  {/if}
 
   {#if pendingAbandonConfirm}
     <Banner
       tone="warning"
-      message="You have not walked anywhere yet. Abandon this walk without an ending or record?"
-      actionLabel="Abandon walk"
+      message="Abandon this walk without a record?"
+      actionLabel="Abandon"
       onAction={onConfirmAbandon}
       secondaryLabel="Keep walking"
       onSecondary={onCancelAbandon}
@@ -297,9 +275,9 @@
     <Banner
       tone="error"
       message={errorMessage}
-      actionLabel="Try ending again"
+      actionLabel="Retry"
       onAction={onEndWalk}
-      secondaryLabel="Skip to walk record"
+      secondaryLabel="Skip to record"
       onSecondary={onForceEndWalk}
     />
   {/if}
@@ -307,41 +285,27 @@
   {#if busy && busyMessage}
     <p class="dir-busy" aria-live="polite">{busyMessage}</p>
   {/if}
-
-  {#snippet footer()}
-    <Button variant="primary" size="large" fullWidth disabled={busy} onclick={onClose}>
-      Close directions
-    </Button>
-    <Button variant="ghost" fullWidth disabled={busy} loading={busy} onclick={onEndWalk}>
-      End walk
-    </Button>
-  {/snippet}
 </Screen>
 
 <style>
   .dir-header {
     display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .dir-header__row {
-    display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-3);
+  }
+
+  .dir-header__copy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
   }
 
   .dir-title {
     font-size: var(--text-xl);
   }
 
-  .dir-summary {
-    font-size: var(--text-base);
-    color: var(--color-ink);
-  }
-
-  .dir-reason {
+  .dir-dist {
     font-size: var(--text-sm);
     color: var(--color-ink-muted);
   }
@@ -355,48 +319,20 @@
 
   .map-canvas {
     width: 100%;
-    height: min(52dvh, 26rem);
-    min-height: 16rem;
+    height: min(64dvh, 32rem);
+    min-height: 20rem;
     background-color: var(--color-surface-subtle);
   }
 
   .map-attribution {
-    padding: var(--space-3) var(--space-4);
+    padding: var(--space-2) var(--space-4);
     border-top: 1px solid var(--color-hairline);
     font-size: var(--text-xs);
     color: var(--color-ink-muted);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
   }
 
   .map-attribution a {
-    color: var(--color-ink);
-    font-weight: 600;
-  }
-
-  .map-attribution__note {
-    line-height: 1.4;
-  }
-
-  .nearby-list__title {
-    font-family: var(--font-sans);
-    font-size: var(--text-sm);
-    font-weight: 700;
-    margin-bottom: var(--space-2);
-  }
-
-  .nearby-list__items {
-    margin: 0;
-    padding-left: var(--space-5);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-1);
-  }
-
-  .nearby-list__meta {
     color: var(--color-ink-muted);
-    font-size: var(--text-sm);
   }
 
   :global(.vd-marker) {

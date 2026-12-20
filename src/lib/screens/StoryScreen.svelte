@@ -52,8 +52,8 @@
   {#if pendingAbandonConfirm}
     <Banner
       tone="warning"
-      message="You have not walked anywhere yet. Abandon this walk without an ending or record?"
-      actionLabel="Abandon walk"
+      message="Abandon this walk without a record?"
+      actionLabel="Abandon"
       onAction={onConfirmAbandon}
       secondaryLabel="Keep walking"
       onSecondary={onCancelAbandon}
@@ -64,9 +64,9 @@
     <Banner
       tone="error"
       message={errorMessage}
-      actionLabel="Try ending again"
+      actionLabel="Retry"
       onAction={onEndWalk}
-      secondaryLabel="Skip to walk record"
+      secondaryLabel="Skip to record"
       onSecondary={onForceEndWalk}
     />
   {/if}
@@ -74,27 +74,44 @@
   {#snippet footer()}
     {#if questEnded}
       <Button variant="primary" size="large" fullWidth onclick={onEndWalk}>
-        View walk record
+        <span class="btn-inner">
+          Walk record
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14" />
+            <path d="m12 5 7 7-7 7" />
+          </svg>
+        </span>
       </Button>
     {:else}
-      <Button
-        variant="primary"
-        size="large"
-        fullWidth
-        disabled={busy}
-        onclick={onContinueWalking}
-      >
-        {stop.beat === 'opening' ? 'Seal page and set out' : 'Seal page and walk on'}
-      </Button>
-      <Button
-        variant="secondary"
-        fullWidth
-        disabled={busy}
-        loading={busy}
-        onclick={onEndWalk}
-      >
-        End walk
-      </Button>
+      <div class="story-actions">
+        <Button
+          variant="primary"
+          size="large"
+          fullWidth
+          disabled={busy}
+          onclick={onContinueWalking}
+        >
+          <span class="btn-inner">
+            Walk on
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14" />
+              <path d="m12 5 7 7-7 7" />
+            </svg>
+          </span>
+        </Button>
+        <Button
+          variant="icon"
+          ariaLabel="End walk"
+          title="End walk"
+          disabled={busy}
+          loading={busy}
+          onclick={onEndWalk}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <rect x="3" y="3" width="10" height="10" rx="2" />
+          </svg>
+        </Button>
+      </div>
     {/if}
   {/snippet}
 </Screen>
@@ -105,5 +122,24 @@
     font-weight: 600;
     color: var(--color-ink-muted);
     text-align: center;
+  }
+
+  .story-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .story-actions :global(.vd-btn--icon) {
+    width: 3.5rem;
+    height: 3.5rem;
+    min-width: 3.5rem;
+    min-height: 3.5rem;
+  }
+
+  .btn-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 </style>

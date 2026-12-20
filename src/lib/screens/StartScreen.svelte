@@ -24,19 +24,15 @@
   }: Props = $props();
 </script>
 
-<Screen label="Start a walk">
+<Screen label="Start a walk" centered>
   {#snippet header()}
     <div class="start-header">
-      <div class="start-badges">
-        <StatusPill tone="neutral">Walking fantasy</StatusPill>
-        {#if isOffline}
+      {#if isOffline}
+        <div class="start-badges">
           <StatusPill tone="warning">Offline</StatusPill>
-        {/if}
-      </div>
+        </div>
+      {/if}
       <h1 class="start-title">Vellum Drift</h1>
-      <p class="start-intro">
-        Walk real public streets with your phone. The page stays sealed while you move and opens when you stop.
-      </p>
     </div>
   {/snippet}
 
@@ -50,10 +46,7 @@
   {/if}
 
   {#if isOffline}
-    <Banner
-      tone="warning"
-      message="Your phone is offline. Reconnect before starting a walk so nearby public places and story pages can load."
-    />
+    <Banner tone="warning" message="Offline. Reconnect to start." />
   {/if}
 
   {#if busy && busyMessage}
@@ -64,9 +57,7 @@
     <section class="choice" aria-labelledby="quest-heading">
       <div class="choice__copy">
         <h2 id="quest-heading" class="choice__title">Quest</h2>
-        <p class="choice__desc">
-          The app picks a reachable public landmark nearby and a fictional reason to walk there. Leave the route anytime and the story still follows you.
-        </p>
+        <p class="choice__desc">Follow a nearby landmark.</p>
       </div>
       <div class="choice__action choice__action--full">
         <Button
@@ -77,7 +68,13 @@
           loading={busy}
           onclick={() => onStart('quest')}
         >
-          Start a Quest
+          <span class="btn-inner">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="10" />
+              <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+            </svg>
+            Start Quest
+          </span>
         </Button>
       </div>
     </section>
@@ -85,26 +82,28 @@
     <section class="choice" aria-labelledby="drift-heading">
       <div class="choice__copy">
         <h2 id="drift-heading" class="choice__title">Drift</h2>
-        <p class="choice__desc">
-          No destination pin. Walk wherever public streets take you, then press Stop here to unseal a page shaped by the stretch you crossed.
-        </p>
+        <p class="choice__desc">Wander without a pin.</p>
       </div>
-      <div class="choice__action">
+      <div class="choice__action choice__action--full">
         <Button
           variant="secondary"
           size="large"
+          fullWidth
           disabled={busy || isOffline}
+          loading={busy}
           onclick={() => onStart('drift')}
         >
-          Start a Drift <span aria-hidden="true">→</span>
+          <span class="btn-inner">
+            Start Drift
+            <svg width="24" height="18" viewBox="0 0 28 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12q3.5-4.5 7 0t7 0h8" />
+              <path d="m19 7 5 5-5 5" />
+            </svg>
+          </span>
         </Button>
       </div>
     </section>
   </div>
-
-  <p class="start-footnote">
-    Keep this page open while walking. All scenes are fiction and never claim facts about real people or private homes.
-  </p>
 </Screen>
 
 <style>
@@ -125,14 +124,6 @@
     color: var(--color-ink);
   }
 
-  .start-intro {
-    font-size: var(--text-story);
-    line-height: var(--leading-normal);
-    color: var(--color-ink-muted);
-    max-width: var(--measure-reading);
-  }
-
-  /* No containers: each mode is open type on the atmosphere, separated by air. */
   .start-choices {
     display: flex;
     flex-direction: column;
@@ -149,7 +140,7 @@
   .choice__copy {
     display: flex;
     flex-direction: column;
-    gap: var(--space-2);
+    gap: var(--space-1);
   }
 
   .choice__title {
@@ -173,10 +164,9 @@
     align-items: stretch;
   }
 
-  .start-footnote {
-    font-size: var(--text-sm);
-    line-height: var(--leading-normal);
-    color: var(--color-ink-muted);
-    margin-top: auto;
+  .btn-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 </style>

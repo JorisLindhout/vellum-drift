@@ -2,7 +2,6 @@
   import type { QuestSeed, StopRecord } from '../../../shared/types';
   import Screen from '../components/Screen.svelte';
   import Button from '../components/Button.svelte';
-  import StatusPill from '../components/StatusPill.svelte';
   import StoryPage from '../components/StoryPage.svelte';
   import Surface from '../components/Surface.svelte';
   import { buildPsychogeoLayout } from '../psychogeoMap';
@@ -25,13 +24,6 @@
 
   const selectedStop = $derived(
     selectedIndex >= 0 ? stops[selectedIndex] : null
-  );
-
-  const hasDriftArrows = $derived(
-    layout.arrows.some((a) => a.kind === 'drift')
-  );
-  const hasPartialArrows = $derived(
-    layout.arrows.some((a) => a.kind === 'partial')
   );
 
   function selectStop(id: string) {
@@ -59,198 +51,113 @@
 <Screen title="Walk record" label="End of walk psychogeographic record">
   {#snippet header()}
     <div class="rec-header">
-      <StatusPill tone="success">Walk complete</StatusPill>
       <h1 class="rec-title">{seed ? seed.title : 'Walk record'}</h1>
       {#if seed?.premise}
         <p class="rec-premise">{seed.premise}</p>
       {/if}
-      <p class="rec-sub">
-        {stops.length === 0
-          ? 'No pages were opened on this walk.'
-          : stops.length === 1
-            ? '1 place fragment · tap the island to read its page.'
-            : `${stops.length} place fragments · tap any island to read its page.`}
-      </p>
-      {#if seed?.keyObject}
-        <p class="rec-marginalia">Carried: {seed.keyObject}</p>
-      {/if}
     </div>
   {/snippet}
 
-  {#if stops.length === 0}
-    <p class="rec-empty">
-      You ended the walk before stopping to open a page. Start a new Quest or Drift whenever you are ready to walk again.
-    </p>
-  {:else}
-    <Surface padding="sm">
-      <figure class="plate" aria-label="Psychogeographic drift plate of this walk">
-        <div class="plate__caption-bar">
-          <span class="plate__plate-no">Plate · Dérive</span>
-          <span class="plate__plate-hint">Unscaled psychogeography</span>
-        </div>
+  {#if stops.length > 0}
+    <Surface padding="md">
+      <figure class="plate" aria-label="Psychogeographic map of this walk">
+        <svg
+          class="plate__svg"
+          viewBox="0 0 {layout.width} {layout.height}"
+          role="img"
+          aria-label="Map fragments for {stops.length} stops"
+        >
+          <defs>
+            <marker
+              id="arrow-direct"
+              viewBox="0 0 10 10"
+              refX="7.5"
+              refY="5"
+              markerWidth="6.5"
+              markerHeight="6.5"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--lock-c3)" />
+            </marker>
+            <marker
+              id="arrow-drift"
+              viewBox="0 0 10 10"
+              refX="7.5"
+              refY="5"
+              markerWidth="6.5"
+              markerHeight="6.5"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--color-accent-solid)" />
+            </marker>
+            <marker
+              id="arrow-partial"
+              viewBox="0 0 10 10"
+              refX="7.5"
+              refY="5"
+              markerWidth="6.5"
+              markerHeight="6.5"
+              orient="auto-start-reverse"
+            >
+              <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--lock-c2)" />
+            </marker>
 
-      <svg
-        class="plate__svg"
-        viewBox="0 0 {layout.width} {layout.height}"
-        role="img"
-        aria-label="Cut-out map fragments for {stops.length} stops connected by directional drift arrows"
-      >
-        <defs>
-          <marker
-            id="arrow-direct"
-            viewBox="0 0 10 10"
-            refX="7.5"
-            refY="5"
-            markerWidth="6.5"
-            markerHeight="6.5"
-            orient="auto-start-reverse"
-          >
-            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--lock-c3)" />
-          </marker>
-          <marker
-            id="arrow-drift"
-            viewBox="0 0 10 10"
-            refX="7.5"
-            refY="5"
-            markerWidth="6.5"
-            markerHeight="6.5"
-            orient="auto-start-reverse"
-          >
-            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--color-accent-solid)" />
-          </marker>
-          <marker
-            id="arrow-partial"
-            viewBox="0 0 10 10"
-            refX="7.5"
-            refY="5"
-            markerWidth="6.5"
-            markerHeight="6.5"
-            orient="auto-start-reverse"
-          >
-            <path d="M 0 1.2 L 9 5 L 0 8.8 L 2.2 5 Z" fill="var(--lock-c2)" />
-          </marker>
+            {#each layout.fragments as frag (frag.stop.id)}
+              <clipPath id={frag.clipId}>
+                <path d={frag.polygonPath} />
+              </clipPath>
+            {/each}
+          </defs>
+
+          <g class="plate__arrows" aria-hidden="true">
+            {#each layout.arrows as arrow (arrow.id)}
+              <path
+                d={arrow.path}
+                class="plate__arrow plate__arrow--{arrow.kind}"
+                marker-end="url(#arrow-{arrow.kind})"
+              />
+            {/each}
+          </g>
 
           {#each layout.fragments as frag (frag.stop.id)}
-            <clipPath id={frag.clipId}>
-              <path d={frag.polygonPath} />
-            </clipPath>
-          {/each}
-        </defs>
+            <g
+              class={[
+                'plate__fragment',
+                selectedId === frag.stop.id && 'plate__fragment--selected',
+              ]}
+              transform="translate({frag.cx}, {frag.cy}) rotate({frag.rotation})"
+              role="button"
+              tabindex="0"
+              aria-pressed={selectedId === frag.stop.id}
+              aria-label="Stop {frag.stop.index}: {frag.stop.place}"
+              onclick={() => selectStop(frag.stop.id)}
+              onkeydown={(e) => handleFragmentKeydown(e, frag.stop.id)}
+            >
+              <path
+                d={frag.polygonPath}
+                class="plate__frag-shadow"
+                transform="translate(2, 4)"
+              />
+              <path d={frag.polygonPath} class="plate__frag-body" />
 
-        <!-- Faint cartographic corner ticks -->
-        <g class="plate__ticks" aria-hidden="true">
-          <path d="M 14 26 L 14 14 L 26 14" />
-          <path d="M {layout.width - 26} 14 L {layout.width - 14} 14 L {layout.width - 14} 26" />
-          <path d="M 14 {layout.height - 26} L 14 {layout.height - 14} L 26 {layout.height - 14}" />
-          <path
-            d="M {layout.width - 26} {layout.height - 14} L {layout.width - 14} {layout.height - 14} L {layout.width - 14} {layout.height - 26}"
-          />
-        </g>
+              <g clip-path="url(#{frag.clipId})" class="plate__streets" aria-hidden="true">
+                {#each frag.streetLines as line, idx (idx)}
+                  <line x1={line.x1} y1={line.y1} x2={line.x2} y2={line.y2} />
+                {/each}
+              </g>
 
-        <!-- Directional psychogeographic currents (arrows) -->
-        <g class="plate__arrows" aria-hidden="true">
-          {#each layout.arrows as arrow (arrow.id)}
-            <path
-              d={arrow.path}
-              class="plate__arrow plate__arrow--{arrow.kind}"
-              marker-end="url(#arrow-{arrow.kind})"
-            />
-          {/each}
-        </g>
+              <path d={frag.polygonPath} class="plate__frag-edge" />
 
-        <!-- Cut-out place fragments ("unités d'ambiance") -->
-        {#each layout.fragments as frag (frag.stop.id)}
-          <g
-            class={[
-              'plate__fragment',
-              selectedId === frag.stop.id && 'plate__fragment--selected',
-            ]}
-            transform="translate({frag.cx}, {frag.cy}) rotate({frag.rotation})"
-            role="button"
-            tabindex="0"
-            aria-pressed={selectedId === frag.stop.id}
-            aria-label="Stop {frag.stop.index}: {frag.stop.place}, {frag.stop.ambience}. Activate to read scene."
-            onclick={() => selectStop(frag.stop.id)}
-            onkeydown={(e) => handleFragmentKeydown(e, frag.stop.id)}
-          >
-            <!-- Soft paper drop shadow -->
-            <path
-              d={frag.polygonPath}
-              class="plate__frag-shadow"
-              transform="translate(2, 4)"
-            />
+              <text class="plate__frag-index" x="0" y="-8" text-anchor="middle">
+                {String(frag.stop.index).padStart(2, '0')}
+              </text>
 
-            <!-- Torn-paper island body -->
-            <path d={frag.polygonPath} class="plate__frag-body" />
-
-            <!-- Internal faint street-grid hatching clipped to fragment -->
-            <g clip-path="url(#{frag.clipId})" class="plate__streets" aria-hidden="true">
-              {#each frag.streetLines as line, idx (idx)}
-                <line
-                  x1={line.x1}
-                  y1={line.y1}
-                  x2={line.x2}
-                  y2={line.y2}
-                />
-              {/each}
+              <text class="plate__frag-place" x="0" y="10" text-anchor="middle">
+                {frag.shortLabel}
+              </text>
             </g>
-
-            <!-- Crisp torn-edge outline -->
-            <path d={frag.polygonPath} class="plate__frag-edge" />
-
-            <!-- Stop number badge -->
-            <text
-              class="plate__frag-index"
-              x="0"
-              y="-14"
-              text-anchor="middle"
-            >
-              {String(frag.stop.index).padStart(2, '0')} · {frag.stop.ambience}
-            </text>
-
-            <!-- Place name -->
-            <text
-              class="plate__frag-place"
-              x="0"
-              y="5"
-              text-anchor="middle"
-            >
-              {frag.shortLabel}
-            </text>
-
-            <!-- Beat turn -->
-            <text
-              class="plate__frag-beat"
-              x="0"
-              y="21"
-              text-anchor="middle"
-            >
-              {frag.stop.beat}
-            </text>
-          </g>
-        {/each}
-      </svg>
-
-      {#if layout.arrows.length > 0}
-        <figcaption class="plate__legend">
-          <span class="plate__legend-item">
-            <span class="plate__swatch plate__swatch--direct" aria-hidden="true"></span>
-            Marked slope
-          </span>
-          {#if hasDriftArrows}
-            <span class="plate__legend-item">
-              <span class="plate__swatch plate__swatch--drift" aria-hidden="true"></span>
-              Drift current
-            </span>
-          {/if}
-          {#if hasPartialArrows}
-            <span class="plate__legend-item">
-              <span class="plate__swatch plate__swatch--partial" aria-hidden="true"></span>
-              Paused stretch
-            </span>
-          {/if}
-        </figcaption>
-      {/if}
+          {/each}
+        </svg>
       </figure>
     </Surface>
 
@@ -258,31 +165,41 @@
       <section class="rec-reader" aria-label="Selected stop scene">
         <div class="rec-reader__bar">
           <span class="rec-reader__pos">
-            Fragment {selectedIndex + 1} of {stops.length}
+            {selectedIndex + 1} / {stops.length}
           </span>
           <div class="rec-reader__nav">
             {#if stops.length > 1}
               <Button
-                variant="secondary"
-                size="compact"
+                variant="icon"
+                ariaLabel="Previous page"
+                title="Previous page"
                 onclick={() => stepSelection(-1)}
               >
-                Prev
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m15 18-6-6 6-6" />
+                </svg>
               </Button>
               <Button
-                variant="secondary"
-                size="compact"
+                variant="icon"
+                ariaLabel="Next page"
+                title="Next page"
                 onclick={() => stepSelection(1)}
               >
-                Next
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="m9 18 6-6-6-6" />
+                </svg>
               </Button>
             {/if}
             <Button
-              variant="ghost"
-              size="compact"
+              variant="icon"
+              ariaLabel="Close page"
+              title="Close page"
               onclick={() => (selectedId = null)}
             >
-              Close
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 6 6 18" />
+                <path d="m6 6 12 12" />
+              </svg>
             </Button>
           </div>
         </div>
@@ -300,13 +217,9 @@
     {/if}
   {/if}
 
-  <p class="rec-privacy">
-    Live location data from this walk has been cleared from the device.
-  </p>
-
   {#snippet footer()}
     <Button variant="primary" size="large" fullWidth onclick={onStartNew}>
-      Start another walk
+      New walk
     </Button>
   {/snippet}
 </Screen>
@@ -328,47 +241,12 @@
     font-family: var(--font-serif);
     font-size: var(--text-base);
     line-height: var(--leading-normal);
-    color: var(--color-ink);
-    max-width: var(--measure-reading);
-  }
-
-  .rec-sub {
-    font-size: var(--text-sm);
-    color: var(--color-ink-muted);
-  }
-
-  .rec-marginalia {
-    font-size: var(--text-xs);
-    letter-spacing: 0.03em;
-    text-transform: uppercase;
-    color: var(--color-accent-solid);
-  }
-
-  .rec-empty {
-    font-size: var(--text-base);
-    line-height: var(--leading-normal);
     color: var(--color-ink-muted);
     max-width: var(--measure-reading);
   }
 
-  /* Naked City psychogeographic plate */
   .plate {
     margin: 0;
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-
-  .plate__caption-bar {
-    display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    padding: 0 var(--space-2);
-    font-size: 0.7rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--color-ink-muted);
-    opacity: 0.85;
   }
 
   .plate__svg {
@@ -376,12 +254,6 @@
     height: auto;
     display: block;
     overflow: visible;
-  }
-
-  .plate__ticks path {
-    fill: none;
-    stroke: var(--color-hairline);
-    stroke-width: 1.25;
   }
 
   .plate__arrow {
@@ -456,68 +328,21 @@
 
   .plate__frag-index {
     font-family: var(--font-sans);
-    font-size: 8.5px;
+    font-size: 9px;
     font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    letter-spacing: 0.08em;
     fill: var(--color-accent-solid);
     pointer-events: none;
   }
 
   .plate__frag-place {
     font-family: var(--font-serif);
-    font-size: 12.5px;
+    font-size: 13px;
     font-weight: 600;
     fill: var(--color-ink);
     pointer-events: none;
   }
 
-  .plate__frag-beat {
-    font-family: var(--font-sans);
-    font-size: 8.5px;
-    letter-spacing: 0.04em;
-    text-transform: capitalize;
-    fill: var(--color-ink-muted);
-    pointer-events: none;
-  }
-
-  .plate__legend {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-3);
-    padding: var(--space-2) var(--space-2) 0;
-    border-top: 1px solid var(--color-hairline);
-    font-size: 0.75rem;
-    color: var(--color-ink-muted);
-  }
-
-  .plate__legend-item {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .plate__swatch {
-    display: inline-block;
-    width: 1.1rem;
-    height: 2px;
-    border-radius: 1px;
-  }
-
-  .plate__swatch--direct {
-    background-color: var(--lock-c3);
-  }
-
-  .plate__swatch--drift {
-    background-color: var(--color-accent-solid);
-  }
-
-  .plate__swatch--partial {
-    border-top: 2px dashed var(--lock-c2);
-    height: 0;
-  }
-
-  /* Inline scene reader */
   .rec-reader {
     display: flex;
     flex-direction: column;
@@ -534,19 +359,13 @@
   .rec-reader__pos {
     font-size: var(--text-xs);
     font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
+    letter-spacing: 0.06em;
     color: var(--color-ink-muted);
   }
 
   .rec-reader__nav {
     display: flex;
     align-items: center;
-    gap: var(--space-3);
-  }
-
-  .rec-privacy {
-    font-size: var(--text-sm);
-    color: var(--color-ink-muted);
+    gap: var(--space-2);
   }
 </style>

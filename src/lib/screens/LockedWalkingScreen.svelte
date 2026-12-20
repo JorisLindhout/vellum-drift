@@ -36,7 +36,6 @@
     busyMessage,
     errorMessage,
     noticeMessage,
-    wakeLockStatus,
     isOffline,
     pendingAbandonConfirm,
     onStopHere,
@@ -54,10 +53,6 @@
     <header class="lock-top">
       <div class="lock-pills">
         <StatusPill tone="lock">{mode === 'quest' ? 'Quest' : 'Drift'}</StatusPill>
-        <StatusPill tone="lock">Page sealed</StatusPill>
-        {#if wakeLockStatus === 'active'}
-          <StatusPill tone="lock">Screen awake</StatusPill>
-        {/if}
         {#if isOffline}
           <StatusPill tone="warning">Offline</StatusPill>
         {/if}
@@ -87,18 +82,18 @@
         <h1 class="lock-title">{seed.title}</h1>
 
         {#if mode === 'quest' && destination}
-          <p class="lock-copy">
-            Head toward <strong>{destination.name}</strong>, or stop anywhere along the way.
-          </p>
-        {:else}
-          <p class="lock-copy">
-            Walk as far as you like. The page stays sealed until you stand still.
+          <p class="lock-dest">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+              <circle cx="12" cy="10" r="3" />
+            </svg>
+            <span>{destination.name}</span>
           </p>
         {/if}
 
         {#if stopsOpened > 0}
           <p class="lock-count">
-            {stopsOpened === 1 ? '1 page opened on this walk.' : `${stopsOpened} pages opened on this walk.`}
+            {stopsOpened === 1 ? '1 page' : `${stopsOpened} pages`}
           </p>
         {/if}
 
@@ -111,8 +106,8 @@
     {#if pendingAbandonConfirm}
       <Banner
         tone="warning"
-        message="You have not walked anywhere yet. Abandon this walk without an ending or record?"
-        actionLabel="Abandon walk"
+        message="Abandon this walk without a record?"
+        actionLabel="Abandon"
         onAction={onConfirmAbandon}
         secondaryLabel="Keep walking"
         onSecondary={onCancelAbandon}
@@ -123,7 +118,7 @@
       <Banner
         tone="error"
         message={errorMessage}
-        actionLabel="Try Stop here again"
+        actionLabel="Retry"
         onAction={onStopHere}
         secondaryLabel="Dismiss"
         onSecondary={onDismissError}
@@ -148,24 +143,33 @@
         loading={busy}
         onclick={onStopHere}
       >
-        Stop here
+        <span class="btn-inner">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+          </svg>
+          Stop here
+        </span>
       </Button>
 
       <Button
-        variant="secondary"
-        size="large"
-        fullWidth
+        variant="icon"
+        ariaLabel="Map"
+        title="Map"
         disabled={busy}
         onclick={onOpenDirections}
       >
-        Directions
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" />
+          <line x1="9" x2="9" y1="3" y2="18" />
+          <line x1="15" x2="15" y1="6" y2="21" />
+        </svg>
       </Button>
     </footer>
   </div>
 </main>
 
 <style>
-  /* The shared <Atmosphere /> gradient sits behind every screen. */
   .lock-surface {
     position: relative;
     z-index: 1;
@@ -174,10 +178,10 @@
     display: flex;
     flex-direction: column;
     padding:
-      max(var(--space-5), env(safe-area-inset-top))
-      max(var(--space-4), env(safe-area-inset-right))
-      max(var(--space-5), env(safe-area-inset-bottom))
-      max(var(--space-4), env(safe-area-inset-left));
+      max(var(--space-6), env(safe-area-inset-top))
+      max(var(--space-5), env(safe-area-inset-right))
+      max(var(--space-6), env(safe-area-inset-bottom))
+      max(var(--space-5), env(safe-area-inset-left));
   }
 
   .lock-inner {
@@ -217,9 +221,12 @@
     color: var(--color-lock-ink);
   }
 
-  .lock-copy {
-    font-size: var(--text-story);
-    line-height: var(--leading-normal);
+  .lock-dest {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-base);
+    font-weight: 500;
     color: var(--color-lock-ink);
   }
 
@@ -231,10 +238,21 @@
   }
 
   .lock-controls {
-    --color-secondary-bg: rgba(17, 21, 28, 0.54);
-    --color-secondary-hover: rgba(17, 21, 28, 0.68);
     display: flex;
-    flex-direction: column;
+    align-items: center;
     gap: var(--space-3);
+  }
+
+  .lock-controls :global(.vd-btn--icon) {
+    width: 3.5rem;
+    height: 3.5rem;
+    min-width: 3.5rem;
+    min-height: 3.5rem;
+  }
+
+  .btn-inner {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
   }
 </style>

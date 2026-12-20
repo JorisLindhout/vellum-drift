@@ -2,7 +2,7 @@
   import type { Snippet } from 'svelte';
 
   interface Props {
-    variant?: 'primary' | 'secondary' | 'ghost' | 'danger' | 'icon';
+    variant?: 'primary' | 'secondary' | 'tertiary' | 'ghost' | 'danger' | 'icon';
     size?: 'compact' | 'default' | 'large';
     fullWidth?: boolean;
     disabled?: boolean;
@@ -131,8 +131,22 @@
       0 12px 32px -10px rgba(244, 190, 122, 0.45);
   }
 
-  /* Text action with a fine underline, no fill */
-  .vd-btn--secondary,
+  /* Secondary: same footprint as primary, frosted and outlined, no amber */
+  .vd-btn--secondary {
+    background-color: var(--color-secondary-bg);
+    color: var(--color-secondary-ink);
+    backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    -webkit-backdrop-filter: blur(var(--blur-md)) saturate(1.2);
+    box-shadow: inset 0 0 0 1px rgba(243, 245, 248, 0.26);
+  }
+
+  .vd-btn--secondary:hover:not(:disabled) {
+    background-color: var(--color-secondary-hover);
+    box-shadow: inset 0 0 0 1px rgba(243, 245, 248, 0.4);
+  }
+
+  /* Tertiary: text action with a fine underline, no fill */
+  .vd-btn--tertiary,
   .vd-btn--ghost {
     padding-inline: var(--space-2);
     min-width: 0;
@@ -143,7 +157,7 @@
     text-underline-offset: 0.35em;
   }
 
-  .vd-btn--secondary:hover:not(:disabled),
+  .vd-btn--tertiary:hover:not(:disabled),
   .vd-btn--ghost:hover:not(:disabled) {
     text-decoration-color: var(--color-ink);
   }

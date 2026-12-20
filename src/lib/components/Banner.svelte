@@ -30,7 +30,7 @@
   {#if (actionLabel && onAction) || (secondaryLabel && onSecondary)}
     <div class="vd-banner__actions">
       {#if actionLabel && onAction}
-        <Button variant={tone === 'error' ? 'danger' : 'secondary'} onclick={onAction}>
+        <Button variant={tone === 'error' ? 'danger' : 'tertiary'} onclick={onAction}>
           {actionLabel}
         </Button>
       {/if}

@@ -4,16 +4,17 @@
   interface Props {
     title?: string;
     label?: string;
+    centered?: boolean;
     header?: Snippet;
     footer?: Snippet;
     children: Snippet;
   }
 
-  let { title, label, header, footer, children }: Props = $props();
+  let { title, label, centered = false, header, footer, children }: Props = $props();
 </script>
 
 <main class="vd-screen" aria-label={label ?? title ?? 'Vellum Drift'}>
-  <div class="vd-screen__inner">
+  <div class={['vd-screen__inner', centered && 'vd-screen__inner--centered']}>
     {#if header}
       <header class="vd-screen__header">
         {@render header()}
@@ -41,15 +42,16 @@
     position: relative;
     z-index: 1;
     flex: 1;
+    min-height: 100dvh;
     display: flex;
     flex-direction: column;
     background-color: transparent;
     color: var(--color-ink);
     padding:
-      max(var(--space-5), env(safe-area-inset-top))
-      max(var(--space-4), env(safe-area-inset-right))
-      max(var(--space-5), env(safe-area-inset-bottom))
-      max(var(--space-4), env(safe-area-inset-left));
+      max(var(--space-6), env(safe-area-inset-top))
+      max(var(--space-5), env(safe-area-inset-right))
+      max(var(--space-6), env(safe-area-inset-bottom))
+      max(var(--space-5), env(safe-area-inset-left));
   }
 
   .vd-screen__inner {
@@ -59,7 +61,15 @@
     margin: 0 auto;
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-6);
+  }
+
+  .vd-screen__inner--centered {
+    justify-content: center;
+  }
+
+  .vd-screen__inner--centered .vd-screen__body {
+    flex: 0 1 auto;
   }
 
   .vd-screen__header {
@@ -77,13 +87,13 @@
     flex: 1;
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-6);
   }
 
   .vd-screen__footer {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    padding-top: var(--space-3);
+    padding-top: var(--space-4);
   }
 </style>

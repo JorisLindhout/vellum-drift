@@ -1,6 +1,5 @@
 <script lang="ts">
   import type { AmbienceLabel, BeatType, StopOutcome } from '../../../shared/types';
-  import StatusPill from './StatusPill.svelte';
 
   interface Props {
     stopNumber: number;
@@ -16,10 +15,7 @@
     stopNumber,
     place,
     ambience,
-    beat,
-    outcome,
     scene,
-    wasPartialTrail = false,
   }: Props = $props();
 
   const paragraphs = $derived(
@@ -28,29 +24,14 @@
       .map((p) => p.trim())
       .filter(Boolean)
   );
-
-  const outcomeLabel = $derived(
-    outcome === 'quest_opening'
-      ? 'Quest begins'
-      : outcome === 'arrived_at_destination'
-        ? 'Marked place reached'
-        : outcome === 'off_route_drift'
-          ? 'Off-route drift'
-          : outcome === 'walk_ended'
-            ? 'Story concluded'
-            : 'Drift stop'
-  );
 </script>
 
 <article class="vd-story" aria-label="Story page {stopNumber}">
   <header class="vd-story__meta">
-    <div class="vd-story__pills">
-      <StatusPill tone="neutral">Page {stopNumber}</StatusPill>
-      <StatusPill tone="info">{outcomeLabel}</StatusPill>
-      <StatusPill tone="neutral">{ambience}</StatusPill>
-    </div>
+    <p class="vd-story__kicker">
+      {String(stopNumber).padStart(2, '0')} · {ambience}
+    </p>
     <h1 class="vd-story__place">{place}</h1>
-    <p class="vd-story__beat">Turn: {beat}</p>
   </header>
 
   <div class="vd-story__prose">
@@ -58,19 +39,14 @@
       <p>{paragraph}</p>
     {/each}
   </div>
-
-  {#if wasPartialTrail}
-    <p class="vd-story__note">
-      Part of this stretch was paused while the page was hidden. Only the recorded walk was used for this page.
-    </p>
-  {/if}
 </article>
 
 <style>
   .vd-story {
     display: flex;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-6);
+    padding-top: var(--space-2);
   }
 
   .vd-story__meta {
@@ -78,24 +54,20 @@
     flex-direction: column;
     gap: var(--space-2);
     border-bottom: 1px solid var(--color-hairline);
-    padding-bottom: var(--space-4);
+    padding-bottom: var(--space-5);
   }
 
-  .vd-story__pills {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2);
+  .vd-story__kicker {
+    font-size: var(--text-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-muted);
   }
 
   .vd-story__place {
     font-size: var(--text-xl);
     color: var(--color-ink);
-  }
-
-  .vd-story__beat {
-    font-size: var(--text-sm);
-    color: var(--color-ink-muted);
-    text-transform: capitalize;
   }
 
   .vd-story__prose {
@@ -108,13 +80,6 @@
     max-width: var(--measure-reading);
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-  }
-
-  .vd-story__note {
-    font-size: var(--text-sm);
-    color: var(--color-ink-muted);
-    border-top: 1px solid var(--color-hairline);
-    padding-top: var(--space-3);
+    gap: var(--space-5);
   }
 </style>
